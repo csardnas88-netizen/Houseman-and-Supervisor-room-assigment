@@ -187,7 +187,12 @@
     .linkbtn { background: none; border: none; color: var(--muted); text-decoration: underline; width: auto; padding: 0; margin: 0 0 0 auto; font-size: 13px; font-weight: 600; }
 
     /* ---------- Team ---------- */
-    .team-count { font-weight: 600; color: var(--muted); font-size: 13px; }
+    .team-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; }
+    .team-head label { margin: 0; }
+    .stepper { display: flex; align-items: center; background: var(--field); border: 1px solid rgba(212,177,111,.35); border-radius: 12px; overflow: hidden; }
+    .stepper button { width: 42px; height: 40px; margin: 0; padding: 0; border-radius: 0; font-size: 22px; line-height: 1; background: transparent; color: var(--gold2); }
+    .stepper button:active { background: rgba(212,177,111,.18); }
+    .stepper .num { min-width: 34px; text-align: center; font-size: 18px; font-weight: 900; }
     .studio-pick { margin-top: 16px; padding: 14px; border-radius: 16px; background: rgba(212,177,111,.08); border: 1px solid rgba(212,177,111,.3); }
     .studio-pick .hint { font-size: 13px; color: var(--muted); margin: 4px 0 0; line-height: 1.4; }
     .studio-pick label { margin-top: 10px; }
@@ -333,17 +338,23 @@
   <!-- STEP 3 -->
   <div class="card">
     <h2 class="step-title"><span class="step-num">3</span> Team</h2>
-    <p class="step-hint">One name per line. The number of people is counted for you.</p>
+    <p class="step-hint">Set how many people work today with − / +, then type their names (one per line).</p>
 
     <div class="row">
       <div>
-        <label>Housemen <span class="team-count" id="hmCount"></span></label>
+        <div class="team-head">
+          <label>Housemen</label>
+          <div class="stepper"><button onclick="stepTeam('housemanNames', -1, 'Houseman')" aria-label="Fewer housemen">−</button><span class="num" id="hmCount"></span><button onclick="stepTeam('housemanNames', 1, 'Houseman')" aria-label="More housemen">+</button></div>
+        </div>
         <textarea id="housemanNames">Houseman 1
 Houseman 2
 Houseman 3</textarea>
       </div>
       <div>
-        <label>Supervisors <span class="team-count" id="supCount"></span></label>
+        <div class="team-head">
+          <label>Supervisors</label>
+          <div class="stepper"><button onclick="stepTeam('supervisorNames', -1, 'Supervisor')" aria-label="Fewer supervisors">−</button><span class="num" id="supCount"></span><button onclick="stepTeam('supervisorNames', 1, 'Supervisor')" aria-label="More supervisors">+</button></div>
+        </div>
         <textarea id="supervisorNames">Supervisor 1
 Supervisor 2
 Supervisor 3</textarea>
@@ -393,7 +404,7 @@ Supervisor 3</textarea>
 </div>
 
 <script>
-const APP_VERSION = "v3.2";
+const APP_VERSION = "v3.3";
 
 const TOWERS = {
   gallery: { name: "Gallery Tower", floors: range(2, 22) },
@@ -778,8 +789,9 @@ function buildSummary(rooms, removal, hmRooms, supRooms, hmNames, hmAssign, supN
 function update() {
   const hmNames = getNames($("housemanNames").value, "Houseman");
   const supNames = getNames($("supervisorNames").value, "Supervisor");
-  $("hmCount").textContent = `· ${hmNames.length}`;
-  $("supCount").textContent = `· ${supNames.length}`;
+  ["housemanNames", "supervisorNames"].forEach(id => { const t = $(id); t.style.height = "auto"; t.style.height = (t.scrollHeight + 2) + "px"; });
+  $("hmCount").textContent = hmNames.length;
+  $("supCount").textContent = supNames.length;
   refreshStudioSelect("studioHouseman", hmNames);
   refreshStudioSelect("studioSupervisor", supNames);
 
@@ -813,6 +825,16 @@ function update() {
   $("shareBox").classList.remove("hidden");
   $("summary").textContent = buildSummary(rooms, removal, hmRooms, supRooms, hmNames, hmAssign, supNames, supAssign);
   showTab(activeTab);
+}
+
+// − / + : remove the last name or add a new placeholder line
+function stepTeam(id, delta, fallback) {
+  const box = $(id);
+  const names = box.value.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  if (delta > 0) names.push(`${fallback} ${names.length + 1}`);
+  else if (names.length > 1) names.pop();
+  box.value = names.join("\n");
+  update();
 }
 
 function showTab(which) {
