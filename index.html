@@ -112,7 +112,7 @@
       letter-spacing: .7px;
     }
 
-    input, textarea {
+    input, textarea, select {
       width: 100%;
       padding: 14px;
       border: 1px solid rgba(212,177,111,.28);
@@ -123,7 +123,12 @@
       outline: none;
     }
 
-    input:focus, textarea:focus {
+    select { appearance: none; -webkit-appearance: none; cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%), linear-gradient(135deg, var(--gold) 50%, transparent 50%);
+      background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
+      background-size: 6px 6px; background-repeat: no-repeat; padding-right: 36px; }
+
+    input:focus, textarea:focus, select:focus {
       border-color: var(--gold);
       box-shadow: 0 0 0 3px rgba(212,177,111,.15);
     }
@@ -183,6 +188,27 @@
     .balanced { background: var(--green); }
     .review { background: var(--yellow); color: #102033; }
     .over { background: var(--red); color: #fff; }
+    .gallery-pill { background: #8fb3d1; color: #0d2233; }
+    .studio-pill { background: var(--gold2); color: #0d2233; }
+
+    .studio-border { border-left-color: var(--gold); }
+
+    .tower-line { margin-top: 8px; }
+    .tower-line .tag {
+      display: inline-block; font-size: 11px; font-weight: 850; letter-spacing: 1px;
+      text-transform: uppercase; padding: 3px 8px; border-radius: 8px; margin-right: 6px;
+    }
+    .tag.gallery { background: rgba(143,179,209,.18); color: #b9d3e8; border: 1px solid rgba(143,179,209,.45); }
+    .tag.studio { background: rgba(212,177,111,.16); color: var(--gold2); border: 1px solid rgba(212,177,111,.5); }
+
+    .floor-box.studio-box { border-color: rgba(212,177,111,.6); }
+    .floor-box.zero { opacity: .45; }
+
+    .version {
+      display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 800;
+      letter-spacing: 2px; color: var(--gold); border: 1px solid var(--line);
+      border-radius: 999px; padding: 4px 10px;
+    }
 
     .result-block {
       border-left: 5px solid var(--green);
@@ -252,6 +278,16 @@
 
     .hidden { display: none; }
 
+    textarea.short { min-height: 80px; }
+
+    label.check {
+      display: flex; align-items: center; gap: 10px; font-weight: 600;
+      color: var(--muted); letter-spacing: 0; margin: 8px 0 4px;
+    }
+    label.check input { width: 20px; height: 20px; padding: 0; accent-color: var(--gold); }
+
+    .pill.removed { background: rgba(227,93,91,.18); color: #ffb3b1; border: 1px solid rgba(227,93,91,.5); }
+
     .progress {
       height: 11px;
       background: rgba(255,255,255,.12);
@@ -291,7 +327,7 @@
 <body>
   <div class="container">
     <h1>Room Assignment Pro</h1>
-    <div class="subtitle">Opera File + Photo OCR · Floors 2 – 22</div>
+    <div class="subtitle">Opera File + Photo OCR · Gallery Tower &amp; Studio Tower<br><span class="version" id="appVersion"></span></div>
 
     <div class="card">
       <h2>Best Option</h2>
@@ -341,6 +377,21 @@
     </div>
 
     <div class="card">
+      <h2>Remove Rooms</h2>
+      <p class="small">Rooms listed here stay in the report but are <strong>not assigned</strong>. Type or paste room numbers (515 or 0515), one per line or separated by commas.</p>
+
+      <label>Stayovers</label>
+      <textarea id="stayoverText" class="short" placeholder="0708&#10;1312"></textarea>
+      <label class="check"><input type="checkbox" id="stayoverSup" checked /> Also remove from Supervisors</label>
+
+      <label>ARC · Due Out, Already Clean</label>
+      <textarea id="arcText" class="short" placeholder="0515&#10;1001"></textarea>
+      <label class="check"><input type="checkbox" id="arcSup" checked /> Also remove from Supervisors</label>
+
+      <div id="removedBox" class="small"></div>
+    </div>
+
+    <div class="card">
       <h2>Validation</h2>
       <div id="validationBox" class="small">No validation yet.</div>
       <div id="floorCounts"></div>
@@ -370,6 +421,19 @@ Houseman 4</textarea>
 Supervisor 2
 Supervisor 3</textarea>
 
+      <h3>Studio Tower</h3>
+      <p class="small">The selected person takes all Studio Tower rooms. Everyone else splits Gallery Tower. If the report has rooms from only one tower, they are split among everyone.</p>
+      <div class="row">
+        <div>
+          <label>Studio Tower Houseman</label>
+          <select id="studioHouseman"></select>
+        </div>
+        <div>
+          <label>Studio Tower Supervisor</label>
+          <select id="studioSupervisor"></select>
+        </div>
+      </div>
+
       <button onclick="calculateAssignments()">Calculate Assignment</button>
     </div>
 
@@ -386,7 +450,7 @@ Supervisor 3</textarea>
       <button class="green" onclick="copySummary()">Copy WhatsApp Summary</button>
     </div>
 
-    <div class="footer">Opera file upload is recommended for highest accuracy. Photo OCR should be used as backup.</div>
+    <div class="footer">Opera file upload is recommended for highest accuracy. Photo OCR should be used as backup.<br><span id="footerVersion"></span></div>
   </div>
 
 <script>
@@ -434,19 +498,40 @@ function uniquePreserveOrder(arr) {
   return { unique, duplicates };
 }
 
+const APP_VERSION = "v2.1";
+
+const TOWERS = {
+  gallery: { name: "Gallery Tower", floors: range(2, 22) },
+  studio:  { name: "Studio Tower",  floors: range(3, 10) }
+};
+
+function range(a, b) { const out = []; for (let i = a; i <= b; i++) out.push(i); return out; }
+
+// Studio Tower = floors 3–10, rooms XX21–XX27. Everything else is Gallery Tower.
+function getTower(room) {
+  const floor = parseInt(room.slice(0, 2), 10);
+  const num = parseInt(room.slice(2), 10);
+  return (floor >= 3 && floor <= 10 && num >= 21 && num <= 27) ? "studio" : "gallery";
+}
+
 function validateRooms(roomsRaw) {
   const { unique, duplicates } = uniquePreserveOrder(roomsRaw);
   const issues = [];
-  const byFloor = {};
   const suspicious = [];
 
-  for (let f = 2; f <= 22; f++) byFloor[String(f).padStart(2, "0")] = 0;
+  // Ordered arrays of [floor, count] per tower (avoids JS object key reordering)
+  const byTower = {};
+  Object.keys(TOWERS).forEach(t => {
+    byTower[t] = { total: 0, floors: TOWERS[t].floors.map(f => [f, 0]) };
+  });
 
   unique.forEach((room, idx) => {
-    const floor = room.slice(0, 2);
+    const floor = parseInt(room.slice(0, 2), 10);
     const number = parseInt(room.slice(2), 10);
-
-    if (byFloor[floor] !== undefined) byFloor[floor]++;
+    const t = getTower(room);
+    const entry = byTower[t].floors.find(x => x[0] === floor);
+    if (entry) entry[1]++;
+    byTower[t].total++;
 
     if (number === 0 || number > 30) suspicious.push(room);
 
@@ -462,16 +547,18 @@ function validateRooms(roomsRaw) {
   if (duplicates.length) issues.push(`Duplicate rooms removed: ${[...new Set(duplicates)].join(", ")}`);
   if (suspicious.length) issues.push(`Possible OCR/file issue or unusual room numbers: ${suspicious.join(", ")}`);
 
-  return { unique, duplicates, issues, suspicious, byFloor };
+  return { unique, duplicates, issues, suspicious, byTower };
 }
 
 function renderValidation(validation) {
   const box = document.getElementById("validationBox");
   const floorCounts = document.getElementById("floorCounts");
+  const bt = validation.byTower;
 
   let html = "";
   html += `<span class="pill balanced">Unique Rooms: ${validation.unique.length}</span>`;
-  html += `<span class="pill review">Floors 2–22 Checked</span>`;
+  html += `<span class="pill gallery-pill">Gallery Tower: ${bt.gallery.total}</span>`;
+  html += `<span class="pill studio-pill">Studio Tower: ${bt.studio.total}</span>`;
 
   if (validation.issues.length === 0) {
     html += `<div class="issue"><strong>✓ Looks good.</strong><br>No duplicates or suspicious room numbers found. Review first and last room before assigning.</div>`;
@@ -484,11 +571,14 @@ function renderValidation(validation) {
 
   box.innerHTML = html;
 
-  let grid = `<h3>Count by Floor</h3><div class="floor-grid">`;
-  Object.keys(validation.byFloor).forEach(floor => {
-    grid += `<div class="floor-box">${parseInt(floor,10)}<span>${validation.byFloor[floor]} rooms</span></div>`;
+  let grid = "";
+  ["gallery", "studio"].forEach(t => {
+    grid += `<h3>${TOWERS[t].name} · ${bt[t].total} rooms</h3><div class="floor-grid">`;
+    bt[t].floors.forEach(([floor, count]) => {
+      grid += `<div class="floor-box ${t === "studio" ? "studio-box" : ""} ${count === 0 ? "zero" : ""}">${floor}<span>${count} room${count === 1 ? "" : "s"}</span></div>`;
+    });
+    grid += `</div>`;
   });
-  grid += `</div>`;
 
   floorCounts.innerHTML = grid;
 }
@@ -509,6 +599,9 @@ function cleanRoomList() {
 
 function clearRooms() {
   document.getElementById("roomText").value = "";
+  document.getElementById("stayoverText").value = "";
+  document.getElementById("arcText").value = "";
+  document.getElementById("removedBox").innerHTML = "";
   document.getElementById("validationBox").textContent = "No validation yet.";
   document.getElementById("floorCounts").innerHTML = "";
   document.getElementById("summary").textContent = "Your summary will appear here.";
@@ -617,12 +710,46 @@ function splitRooms(rooms, peopleCount) {
 
   for (let i = 0; i < peopleCount; i++) {
     const size = base + (i < extra ? 1 : 0);
-    const assigned = rooms.slice(index, index + size);
-    groups.push(assigned);
+    groups.push(rooms.slice(index, index + size));
     index += size;
   }
 
   return groups;
+}
+
+// Fill a Studio Tower <select> with the current names, keeping the selection if possible
+function refreshStudioSelect(selectId, namesId, countId, fallback) {
+  const select = document.getElementById(selectId);
+  const count = Math.max(1, parseInt(document.getElementById(countId).value, 10) || 1);
+  const names = getNames(document.getElementById(namesId).value, count, fallback);
+  const previous = select.value;
+  select.innerHTML = names.map((n, i) => `<option value="${i}">${n}</option>`).join("");
+  if (previous !== "" && parseInt(previous, 10) < names.length) select.value = previous;
+}
+
+function refreshStudioSelects() {
+  refreshStudioSelect("studioHouseman", "housemanNames", "housemanCount", "Houseman");
+  refreshStudioSelect("studioSupervisor", "supervisorNames", "supervisorCount", "Supervisor");
+}
+
+// Returns [{ gallery:[], studio:[] }, ...] and the index of the dedicated Studio person (-1 if none)
+function assignByTower(rooms, count, studioIdx) {
+  const studio = rooms.filter(r => getTower(r) === "studio");
+  const gallery = rooms.filter(r => getTower(r) === "gallery");
+  const groups = Array.from({ length: count }, () => ({ gallery: [], studio: [] }));
+
+  // Only one person, or only one tower in the report: split among everyone
+  if (count === 1 || !studio.length || !gallery.length) {
+    splitRooms(gallery, count).forEach((g, i) => groups[i].gallery = g);
+    splitRooms(studio, count).forEach((g, i) => groups[i].studio = g);
+    return { groups, dedicated: -1 };
+  }
+
+  const idx = (studioIdx >= 0 && studioIdx < count) ? studioIdx : 0;
+  groups[idx].studio = studio;
+  const others = [...Array(count).keys()].filter(i => i !== idx);
+  splitRooms(gallery, others.length).forEach((g, k) => groups[others[k]].gallery = g);
+  return { groups, dedicated: idx };
 }
 
 function statusClass(count, idealLow, idealHigh) {
@@ -631,39 +758,79 @@ function statusClass(count, idealLow, idealHigh) {
   return ["over", "Review", "over-border"];
 }
 
-function buildResult(title, names, groups, containerId) {
+function towerLine(tower, list) {
+  if (!list.length) return "";
+  return `
+    <div class="tower-line">
+      <span class="tag ${tower}">${TOWERS[tower].name}</span>
+      <strong>${list.length}</strong> room(s): ${list[0]} to ${list[list.length - 1]}
+      <details>
+        <summary>Show ${TOWERS[tower].name} rooms</summary>
+        <p class="small">${list.join(", ")}</p>
+      </details>
+    </div>`;
+}
+
+function buildResult(title, names, assignment, containerId) {
+  const { groups, dedicated } = assignment;
   const container = document.getElementById(containerId);
   container.innerHTML = `<h3>${title}</h3>`;
 
-  const total = groups.reduce((sum, g) => sum + g.length, 0);
-  const idealLow = Math.floor(total / groups.length);
-  const idealHigh = Math.ceil(total / groups.length);
+  // Balance is checked among the people sharing the same work (not the dedicated Studio person)
+  const compared = groups.filter((_, i) => i !== dedicated).map(g => g.gallery.length + g.studio.length);
+  const total = compared.reduce((s, n) => s + n, 0);
+  const idealLow = compared.length ? Math.floor(total / compared.length) : 0;
+  const idealHigh = compared.length ? Math.ceil(total / compared.length) : 0;
 
-  groups.forEach((group, i) => {
-    const first = group[0] || "N/A";
-    const last = group[group.length - 1] || "N/A";
-    const [pillClass, label, borderClass] = statusClass(group.length, idealLow, idealHigh);
+  groups.forEach((g, i) => {
+    const count = g.gallery.length + g.studio.length;
+    let pillHtml, borderClass;
+
+    if (i === dedicated) {
+      pillHtml = `<span class="pill studio-pill">Studio Tower</span>`;
+      borderClass = "studio-border";
+    } else {
+      const [pillClass, label, bc] = statusClass(count, idealLow, idealHigh);
+      pillHtml = `<span class="pill ${pillClass}">${label}</span>`;
+      borderClass = bc;
+    }
 
     const div = document.createElement("div");
     div.className = `result-block ${borderClass}`;
     div.innerHTML = `
-      <strong>${names[i]}</strong>
-      <br><span class="pill ${pillClass}">${label}</span>
-      <br>${group.length} room(s): ${first} to ${last}
-      <details>
-        <summary>Show full room list</summary>
-        <p class="small">${group.join(", ") || "No rooms"}</p>
-      </details>
+      <strong>${names[i]}</strong> · ${count} room(s)
+      <br>${pillHtml}
+      ${towerLine("gallery", g.gallery)}
+      ${towerLine("studio", g.studio)}
+      ${count === 0 ? `<p class="small">No rooms</p>` : ""}
     `;
     container.appendChild(div);
   });
 }
 
-function buildSummary(rooms, validation, housemanNames, housemanGroups, supervisorNames, supervisorGroups) {
+function summaryForPeople(title, names, assignment) {
+  let text = `\n*${title}*\n`;
+  assignment.groups.forEach((g, i) => {
+    const count = g.gallery.length + g.studio.length;
+    text += `\n• ${names[i]} — ${count} room(s)\n`;
+    if (g.gallery.length) text += `  Gallery Tower (${g.gallery.length}): ${g.gallery.join(", ")}\n`;
+    if (g.studio.length) text += `  Studio Tower (${g.studio.length}): ${g.studio.join(", ")}\n`;
+    if (!count) text += `  No rooms\n`;
+  });
+  return text;
+}
+
+function buildSummary(rooms, validation, removal, housemanRooms, supervisorRooms, housemanNames, housemanAssign, supervisorNames, supervisorAssign) {
+  const bt = validation.byTower;
   let text = "";
 
-  text += `Housekeeping Room Assignment\n`;
-  text += `Total Rooms: ${rooms.length}\n`;
+  text += `*Housekeeping Room Assignment*\n`;
+  text += `Total Rooms in Report: ${rooms.length} (Gallery Tower ${bt.gallery.total} · Studio Tower ${bt.studio.total})\n`;
+  if (removal.stay.length) text += `Stayovers removed (${removal.stay.length}): ${removal.stay.join(", ")}\n`;
+  if (removal.arc.length) text += `ARC removed (${removal.arc.length}): ${removal.arc.join(", ")}\n`;
+  if (removal.stay.length || removal.arc.length) {
+    text += `Rooms to assign: Housemen ${housemanRooms.length} · Supervisors ${supervisorRooms.length}\n`;
+  }
 
   if (validation.issues.length) {
     text += `Validation: Review needed\n`;
@@ -672,36 +839,46 @@ function buildSummary(rooms, validation, housemanNames, housemanGroups, supervis
     text += `Validation: Looks good\n`;
   }
 
-  text += `\nRooms by Floor:\n`;
-  Object.keys(validation.byFloor).forEach(floor => {
-    if (validation.byFloor[floor] > 0) {
-      text += `Floor ${parseInt(floor,10)}: ${validation.byFloor[floor]}\n`;
+  ["gallery", "studio"].forEach(t => {
+    const floors = bt[t].floors.filter(([, c]) => c > 0);
+    if (floors.length) {
+      text += `\n${TOWERS[t].name} by Floor:\n`;
+      floors.forEach(([f, c]) => text += `Floor ${f}: ${c}\n`);
     }
   });
 
-  text += `\nHousemen Assignment:\n`;
-  housemanGroups.forEach((group, i) => {
-    text += `${housemanNames[i]}: ${group.length} rooms — ${group[0] || "N/A"} to ${group[group.length - 1] || "N/A"}\n`;
-  });
-
-  text += `\nSupervisors Assignment:\n`;
-  supervisorGroups.forEach((group, i) => {
-    text += `${supervisorNames[i]}: ${group.length} rooms — ${group[0] || "N/A"} to ${group[group.length - 1] || "N/A"}\n`;
-  });
-
-  text += `\nFull Room List by Assignment:\n\n`;
-
-  text += `Housemen:\n`;
-  housemanGroups.forEach((group, i) => {
-    text += `${housemanNames[i]}: ${group.join(", ")}\n`;
-  });
-
-  text += `\nSupervisors:\n`;
-  supervisorGroups.forEach((group, i) => {
-    text += `${supervisorNames[i]}: ${group.join(", ")}\n`;
-  });
+  text += summaryForPeople("Housemen", housemanNames, housemanAssign);
+  text += summaryForPeople("Supervisors", supervisorNames, supervisorAssign);
 
   return text;
+}
+
+// Stayover / ARC rooms to skip. Returns sets per role plus warnings.
+function getRemovedRooms(rooms) {
+  const inReport = new Set(rooms);
+  const stayAll = uniquePreserveOrder(extractRoomNumbers(document.getElementById("stayoverText").value)).unique;
+  const arcAll = uniquePreserveOrder(extractRoomNumbers(document.getElementById("arcText").value)).unique;
+
+  const stay = stayAll.filter(r => inReport.has(r));
+  const arc = arcAll.filter(r => inReport.has(r) && !stay.includes(r));
+  const notFound = [...stayAll, ...arcAll].filter(r => !inReport.has(r));
+
+  const forHousemen = new Set([...stay, ...arc]);
+  const forSupervisors = new Set([
+    ...(document.getElementById("stayoverSup").checked ? stay : []),
+    ...(document.getElementById("arcSup").checked ? arc : [])
+  ]);
+
+  return { stay, arc, notFound: [...new Set(notFound)], forHousemen, forSupervisors };
+}
+
+function renderRemoved(removal) {
+  const box = document.getElementById("removedBox");
+  let html = "";
+  if (removal.stay.length) html += `<div class="issue"><strong>Stayovers removed (${removal.stay.length}):</strong><br>${removal.stay.join(", ")}</div>`;
+  if (removal.arc.length) html += `<div class="issue"><strong>ARC removed (${removal.arc.length}):</strong><br>${removal.arc.join(", ")}</div>`;
+  if (removal.notFound.length) html += `<div class="issue redIssue"><strong>⚠ Not in the report (ignored):</strong><br>${removal.notFound.join(", ")}</div>`;
+  box.innerHTML = html;
 }
 
 function calculateAssignments() {
@@ -720,25 +897,35 @@ function calculateAssignments() {
     return;
   }
 
+  refreshStudioSelects();
   const validation = validateRooms(rooms);
   renderValidation(validation);
+
+  const removal = getRemovedRooms(rooms);
+  renderRemoved(removal);
+  const housemanRooms = rooms.filter(r => !removal.forHousemen.has(r));
+  const supervisorRooms = rooms.filter(r => !removal.forSupervisors.has(r));
 
   const housemanNames = getNames(document.getElementById("housemanNames").value, housemanCount, "Houseman");
   const supervisorNames = getNames(document.getElementById("supervisorNames").value, supervisorCount, "Supervisor");
 
-  const housemanGroups = splitRooms(rooms, housemanCount);
-  const supervisorGroups = splitRooms(rooms, supervisorCount);
+  const housemanAssign = assignByTower(housemanRooms, housemanCount, parseInt(document.getElementById("studioHouseman").value, 10));
+  const supervisorAssign = assignByTower(supervisorRooms, supervisorCount, parseInt(document.getElementById("studioSupervisor").value, 10));
 
   document.getElementById("totals").innerHTML = `
     <span class="pill balanced">Total Rooms: ${rooms.length}</span>
-    <span class="pill review">Housemen: ${housemanCount}</span>
-    <span class="pill review">Supervisors: ${supervisorCount}</span>
+    <span class="pill gallery-pill">Gallery Tower: ${validation.byTower.gallery.total}</span>
+    <span class="pill studio-pill">Studio Tower: ${validation.byTower.studio.total}</span>
+    ${removal.stay.length ? `<span class="pill removed">Stayovers removed: ${removal.stay.length}</span>` : ""}
+    ${removal.arc.length ? `<span class="pill removed">ARC removed: ${removal.arc.length}</span>` : ""}
+    <span class="pill review">Housemen: ${housemanCount} · ${housemanRooms.length} rooms</span>
+    <span class="pill review">Supervisors: ${supervisorCount} · ${supervisorRooms.length} rooms</span>
   `;
 
-  buildResult("Housemen Assignment", housemanNames, housemanGroups, "housemanResults");
-  buildResult("Supervisors Assignment", supervisorNames, supervisorGroups, "supervisorResults");
+  buildResult("Housemen Assignment", housemanNames, housemanAssign, "housemanResults");
+  buildResult("Supervisors Assignment", supervisorNames, supervisorAssign, "supervisorResults");
 
-  const summary = buildSummary(rooms, validation, housemanNames, housemanGroups, supervisorNames, supervisorGroups);
+  const summary = buildSummary(rooms, validation, removal, housemanRooms, supervisorRooms, housemanNames, housemanAssign, supervisorNames, supervisorAssign);
   document.getElementById("summary").textContent = summary;
 }
 
@@ -752,6 +939,12 @@ async function copySummary() {
     alert("Copy failed. Please select and copy the summary manually.");
   }
 }
+
+document.getElementById("appVersion").textContent = APP_VERSION;
+document.getElementById("footerVersion").textContent = "Room Assignment Pro " + APP_VERSION;
+["housemanNames", "supervisorNames", "housemanCount", "supervisorCount"].forEach(id =>
+  document.getElementById(id).addEventListener("input", refreshStudioSelects));
+refreshStudioSelects();
 </script>
 </body>
 </html>
