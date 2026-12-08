@@ -422,7 +422,7 @@ Supervisor 2
 Supervisor 3</textarea>
 
       <h3>Studio Tower</h3>
-      <p class="small">The selected person takes all Studio Tower rooms. Everyone else splits Gallery Tower. If the report has rooms from only one tower, they are split among everyone.</p>
+      <p class="small">The selected person takes all Studio Tower rooms. If that is below the average, they are topped up with the lowest-floor Gallery Tower rooms. Everyone else splits the rest of Gallery Tower. If the report has rooms from only one tower, they are split among everyone.</p>
       <div class="row">
         <div>
           <label>Studio Tower Houseman</label>
@@ -498,7 +498,7 @@ function uniquePreserveOrder(arr) {
   return { unique, duplicates };
 }
 
-const APP_VERSION = "v2.1";
+const APP_VERSION = "v2.2";
 
 const TOWERS = {
   gallery: { name: "Gallery Tower", floors: range(2, 22) },
@@ -747,8 +747,16 @@ function assignByTower(rooms, count, studioIdx) {
 
   const idx = (studioIdx >= 0 && studioIdx < count) ? studioIdx : 0;
   groups[idx].studio = studio;
+
+  // Top up the Studio person to the average with the lowest-floor Gallery rooms
+  const average = Math.floor(rooms.length / count);
+  const sortedGallery = [...gallery].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+  const topUp = Math.max(0, Math.min(average - studio.length, sortedGallery.length));
+  groups[idx].gallery = sortedGallery.slice(0, topUp);
+  const remaining = sortedGallery.slice(topUp);
+
   const others = [...Array(count).keys()].filter(i => i !== idx);
-  splitRooms(gallery, others.length).forEach((g, k) => groups[others[k]].gallery = g);
+  splitRooms(remaining, others.length).forEach((g, k) => groups[others[k]].gallery = g);
   return { groups, dedicated: idx };
 }
 
