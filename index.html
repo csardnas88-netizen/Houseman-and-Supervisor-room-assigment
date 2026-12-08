@@ -3,21 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Housekeeping Opera + Photo Assignment</title>
+  <title>Room Assignment Pro</title>
 
   <!-- OCR for photos -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
   <!-- Excel / CSV support -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
-  <!-- PDF support -->
-  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs" type="module"></script>
 
   <style>
     :root {
       --bg: #0e2233;
       --card: #1b354c;
+      --field: #10283b;
       --gold: #d4b16f;
       --gold2: #f0d28c;
       --text: #f7f4ed;
@@ -26,7 +23,7 @@
       --green: #55bd91;
       --yellow: #f2c35f;
       --red: #e35d5b;
-      --shadow: rgba(0,0,0,.28);
+      --blue: #8fb3d1;
     }
 
     * { box-sizing: border-box; }
@@ -39,423 +36,480 @@
         linear-gradient(180deg, #0b1c2b 0%, var(--bg) 100%);
       color: var(--text);
       padding: 16px;
+      min-height: 100vh;
     }
 
-    .container { max-width: 800px; margin: auto; }
+    .container { max-width: 760px; margin: auto; }
 
+    /* ---------- Header ---------- */
+    header { text-align: center; margin: 14px 0 26px; }
+    .eyebrow { color: var(--gold); font-size: 12px; letter-spacing: 6px; font-weight: 700; }
     h1 {
       font-family: Georgia, "Times New Roman", serif;
-      font-size: 33px;
-      margin: 18px 0 4px;
-      text-align: center;
-      color: var(--text);
-      letter-spacing: -.5px;
+      font-size: 32px; margin: 10px 0 6px; letter-spacing: -.5px;
+    }
+    .version {
+      display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 2px;
+      color: var(--gold); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px;
     }
 
-    h1::before {
-      content: "HOUSEKEEPING OPERATIONS";
-      display: block;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-      color: var(--gold);
-      font-size: 13px;
-      letter-spacing: 7px;
-      margin-bottom: 16px;
-      font-weight: 700;
-    }
-
-    h1::after {
-      content: "";
-      display: block;
-      height: 1px;
-      background: var(--line);
-      margin: 26px -16px 0;
-    }
-
-    h2 {
-      color: var(--gold);
-      font-size: 15px;
-      letter-spacing: 5px;
-      text-transform: uppercase;
-      margin: 0 0 16px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    h2::after { content: ""; height: 1px; flex: 1; background: var(--line); }
-
-    h3 { color: var(--gold2); margin: 18px 0 8px; font-size: 18px; }
-
-    .subtitle {
-      text-align: center;
-      color: var(--muted);
-      font-size: 18px;
-      margin-bottom: 34px;
-    }
-
+    /* ---------- Cards & steps ---------- */
     .card {
       background: linear-gradient(180deg, rgba(32,61,86,.96), rgba(25,50,72,.96));
-      border-radius: 26px;
-      padding: 22px;
-      margin-bottom: 18px;
-      box-shadow: 0 12px 26px var(--shadow);
-      border: 1px solid rgba(255,255,255,.12);
-      outline: 1px solid rgba(212,177,111,.12);
+      border-radius: 22px;
+      padding: 20px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(255,255,255,.1);
+      box-shadow: 0 10px 24px rgba(0,0,0,.25);
     }
 
-    label {
-      display: block;
-      font-weight: 750;
-      margin: 14px 0 7px;
-      font-size: 14px;
-      color: var(--gold2);
-      letter-spacing: .7px;
+    .step-title { display: flex; align-items: center; gap: 12px; margin: 0 0 4px; font-size: 20px; }
+    .step-num {
+      flex: none; width: 32px; height: 32px; border-radius: 50%;
+      display: grid; place-items: center; font-size: 15px; font-weight: 900;
+      background: var(--gold); color: #102033;
     }
+    .step-hint { color: var(--muted); font-size: 14px; margin: 0 0 16px 44px; line-height: 1.4; }
+    .optional { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
+    label { display: block; font-weight: 750; margin: 14px 0 7px; font-size: 14px; color: var(--gold2); }
 
     input, textarea, select {
-      width: 100%;
-      padding: 14px;
-      border: 1px solid rgba(212,177,111,.28);
-      border-radius: 15px;
-      font-size: 16px;
-      background: #10283b;
-      color: var(--text);
-      outline: none;
+      width: 100%; padding: 13px; font-size: 16px;
+      border: 1px solid rgba(212,177,111,.28); border-radius: 14px;
+      background: var(--field); color: var(--text); outline: none;
     }
+    input:focus, textarea:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212,177,111,.15); }
+    textarea { min-height: 120px; resize: vertical; font-family: inherit; line-height: 1.45; }
+    textarea.short { min-height: 70px; }
+    input::placeholder, textarea::placeholder { color: rgba(167,181,195,.55); }
 
     select { appearance: none; -webkit-appearance: none; cursor: pointer;
       background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%), linear-gradient(135deg, var(--gold) 50%, transparent 50%);
       background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
       background-size: 6px 6px; background-repeat: no-repeat; padding-right: 36px; }
 
-    input:focus, textarea:focus, select:focus {
-      border-color: var(--gold);
-      box-shadow: 0 0 0 3px rgba(212,177,111,.15);
-    }
-
-    input::placeholder, textarea::placeholder { color: rgba(167,181,195,.65); }
-
-    textarea {
-      min-height: 140px;
-      resize: vertical;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-
     button {
-      width: 100%;
-      border: 1px solid rgba(212,177,111,.35);
-      border-radius: 16px;
-      padding: 15px;
-      font-size: 16px;
-      font-weight: 800;
-      margin-top: 11px;
-      cursor: pointer;
-      background: linear-gradient(180deg, #d4b16f, #b98f45);
-      color: #102033;
-      letter-spacing: .5px;
+      width: 100%; border: none; border-radius: 14px; padding: 14px;
+      font-size: 16px; font-weight: 800; cursor: pointer; margin-top: 10px;
+      background: linear-gradient(180deg, #d4b16f, #b98f45); color: #102033;
     }
-
-    button.secondary {
-      background: transparent;
-      color: var(--gold2);
-      border: 2px solid rgba(212,177,111,.45);
-    }
-
-    button.green {
-      background: rgba(85,189,145,.14);
-      color: #8ee5bf;
-      border: 2px solid rgba(85,189,145,.55);
-    }
-
-    button.red {
-      background: rgba(227,93,91,.16);
-      color: #ffaaa8;
-      border: 2px solid rgba(227,93,91,.55);
-    }
+    button.ghost { background: transparent; color: var(--gold2); border: 1.5px solid rgba(212,177,111,.45); }
+    button.danger { background: transparent; color: #ffaaa8; border: 1.5px solid rgba(227,93,91,.5); }
 
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
-    .pill {
-      display: inline-block;
-      padding: 8px 12px;
-      border-radius: 999px;
-      color: #0d2233;
-      font-size: 13px;
-      font-weight: 850;
-      margin: 4px 5px 4px 0;
+    /* ---------- Upload drop zone ---------- */
+    .drop {
+      display: block; text-align: center; cursor: pointer; margin: 0;
+      border: 2px dashed rgba(212,177,111,.5); border-radius: 18px;
+      padding: 24px 16px; background: rgba(16,40,59,.6); transition: background .2s;
     }
+    .drop:hover { background: rgba(16,40,59,.95); }
+    .drop .icon { font-size: 30px; display: block; margin-bottom: 6px; }
+    .drop .big { font-size: 17px; font-weight: 800; color: var(--gold2); display: block; }
+    .drop .sub { font-size: 13px; color: var(--muted); font-weight: 500; display: block; margin-top: 4px; }
+    .drop input { display: none; }
 
-    .balanced { background: var(--green); }
-    .review { background: var(--yellow); color: #102033; }
-    .over { background: var(--red); color: #fff; }
-    .gallery-pill { background: #8fb3d1; color: #0d2233; }
-    .studio-pill { background: var(--gold2); color: #0d2233; }
+    .status { font-size: 14px; color: var(--muted); margin-top: 10px; min-height: 0; }
+    .status.ok { color: #8ee5bf; }
+    .status.err { color: #ffaaa8; }
 
-    .studio-border { border-left-color: var(--gold); }
+    .progress { height: 8px; background: rgba(255,255,255,.12); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--green), var(--gold)); transition: width .3s; }
 
-    .tower-line { margin-top: 8px; }
-    .tower-line .tag {
-      display: inline-block; font-size: 11px; font-weight: 850; letter-spacing: 1px;
-      text-transform: uppercase; padding: 3px 8px; border-radius: 8px; margin-right: 6px;
+    /* ---------- Collapsibles ---------- */
+    details.more { margin-top: 12px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 10px; }
+    details.more > summary {
+      cursor: pointer; color: var(--gold2); font-weight: 700; font-size: 14px;
+      list-style: none; display: flex; align-items: center; gap: 8px;
     }
-    .tag.gallery { background: rgba(143,179,209,.18); color: #b9d3e8; border: 1px solid rgba(143,179,209,.45); }
-    .tag.studio { background: rgba(212,177,111,.16); color: var(--gold2); border: 1px solid rgba(212,177,111,.5); }
+    details.more > summary::-webkit-details-marker { display: none; }
+    details.more > summary::before { content: "▸"; transition: transform .2s; }
+    details.more[open] > summary::before { transform: rotate(90deg); }
+    details.more > summary .count { margin-left: auto; color: var(--muted); font-weight: 600; }
 
-    .floor-box.studio-box { border-color: rgba(212,177,111,.6); }
-    .floor-box.zero { opacity: .45; }
+    /* ---------- Report summary ---------- */
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+    .stat { background: var(--field); border-radius: 16px; padding: 12px 8px; text-align: center; border: 1px solid rgba(255,255,255,.08); }
+    .stat .n { font-size: 30px; font-weight: 900; line-height: 1; }
+    .stat .l { font-size: 12px; color: var(--muted); margin-top: 6px; font-weight: 700; letter-spacing: .5px; }
+    .stat.gallery { border-color: rgba(143,179,209,.45); }
+    .stat.gallery .n { color: var(--blue); }
+    .stat.studio { border-color: rgba(212,177,111,.6); }
+    .stat.studio .n { color: var(--gold2); }
 
-    .version {
-      display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 800;
-      letter-spacing: 2px; color: var(--gold); border: 1px solid var(--line);
-      border-radius: 999px; padding: 4px 10px;
-    }
+    .note { border-radius: 14px; padding: 10px 12px; margin-top: 10px; font-size: 14px; line-height: 1.4; }
+    .note.good { background: rgba(85,189,145,.12); border: 1px solid rgba(85,189,145,.4); color: #bff0d9; }
+    .note.warn { background: rgba(242,195,95,.12); border: 1px solid rgba(242,195,95,.4); }
+    .note.bad { background: rgba(227,93,91,.13); border: 1px solid rgba(227,93,91,.45); }
 
-    .result-block {
-      border-left: 5px solid var(--green);
-      padding: 13px 14px;
-      margin: 11px 0;
-      background: rgba(16,40,59,.72);
-      border-radius: 16px;
-      border-top: 1px solid rgba(255,255,255,.08);
-      border-right: 1px solid rgba(255,255,255,.08);
-      border-bottom: 1px solid rgba(255,255,255,.08);
-    }
+    .floor-title { font-size: 14px; font-weight: 800; margin: 14px 0 8px; }
+    .floor-title.gallery { color: var(--blue); }
+    .floor-title.studio { color: var(--gold2); }
+    .floor-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .floor-box { background: var(--field); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; text-align: center; padding: 7px 2px; font-weight: 800; font-size: 14px; }
+    .floor-box span { display: block; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .floor-box.zero { opacity: .35; }
 
-    .review-border { border-left-color: var(--yellow); }
-    .over-border { border-left-color: var(--red); }
-
-    .small { font-size: 14px; color: var(--muted); line-height: 1.45; }
-
-    .summary {
-      white-space: pre-wrap;
-      background: #091723;
-      color: var(--text);
-      padding: 16px;
-      border-radius: 18px;
-      font-size: 14px;
-      line-height: 1.5;
-      overflow-x: auto;
-      border: 1px solid rgba(212,177,111,.22);
-    }
-
-    .floor-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .floor-box {
-      background: #10283b;
-      border: 1px solid rgba(212,177,111,.24);
-      border-radius: 14px;
-      text-align: center;
-      padding: 10px 5px;
-      font-weight: 800;
-    }
-
-    .floor-box span {
-      display: block;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 600;
-      margin-top: 3px;
-    }
-
-    .issue {
-      background: rgba(242,195,95,.12);
-      border: 1px solid rgba(242,195,95,.35);
-      border-radius: 14px;
-      padding: 10px 12px;
-      margin: 8px 0;
-      color: var(--text);
-    }
-
-    .issue.redIssue {
-      background: rgba(227,93,91,.13);
-      border-color: rgba(227,93,91,.45);
-    }
-
-    .hidden { display: none; }
-
-    textarea.short { min-height: 80px; }
-
-    label.check {
-      display: flex; align-items: center; gap: 10px; font-weight: 600;
-      color: var(--muted); letter-spacing: 0; margin: 8px 0 4px;
-    }
+    /* ---------- Remove rooms ---------- */
+    label.check { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--muted); margin: 8px 0 0; }
     label.check input { width: 20px; height: 20px; padding: 0; accent-color: var(--gold); }
 
-    .pill.removed { background: rgba(227,93,91,.18); color: #ffb3b1; border: 1px solid rgba(227,93,91,.5); }
+    .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--field); padding: 5px; border-radius: 14px; }
+    .mode button { margin: 0; padding: 11px; font-size: 15px; background: transparent; color: var(--muted); border-radius: 10px; }
+    .mode button.active.stay { background: #b79cf0; color: #1b1033; }
+    .mode button.active.arc { background: var(--green); color: #0d2233; }
 
-    .progress {
-      height: 11px;
-      background: rgba(255,255,255,.12);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 10px;
+    #pickGrid { margin-top: 10px; }
+    .pick-floor { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+    .pick-floor .fl { flex: none; width: 30px; padding-top: 9px; text-align: right; font-size: 13px; color: var(--muted); font-weight: 800; }
+    .pick-floor .chips { flex: 1; }
+    .pick { cursor: pointer; user-select: none; -webkit-user-select: none; font-size: 15px; font-weight: 700;
+      padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: var(--field);
+      color: var(--text); font-variant-numeric: tabular-nums; position: relative; }
+    .pick.studio { border-color: rgba(212,177,111,.45); }
+    .pick.stay { background: #b79cf0; color: #1b1033; border-color: #b79cf0; }
+    .pick.arc { background: var(--green); color: #0d2233; border-color: var(--green); }
+    .pick .badge { font-size: 10px; font-weight: 900; margin-left: 4px; letter-spacing: .5px; }
+
+    .typed-row { display: flex; gap: 8px; margin-top: 8px; }
+    .typed-row input { flex: 1; }
+    .typed-row button { width: auto; margin: 0; padding: 0 18px; }
+
+    .marked { margin-top: 14px; display: grid; gap: 8px; }
+    .marked-line { font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .marked-line .title { font-weight: 800; margin-right: 4px; }
+    .marked-line .title.stay { color: #cdb9f5; }
+    .marked-line .title.arc { color: #8ee5bf; }
+    .x { cursor: pointer; font-size: 13px; font-weight: 700; padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); }
+    .x::after { content: " ✕"; color: var(--muted); }
+    .linkbtn { background: none; border: none; color: var(--muted); text-decoration: underline; width: auto; padding: 0; margin: 0 0 0 auto; font-size: 13px; font-weight: 600; }
+
+    /* ---------- Team ---------- */
+    .team-count { font-weight: 600; color: var(--muted); font-size: 13px; }
+    .studio-pick { margin-top: 16px; padding: 14px; border-radius: 16px; background: rgba(212,177,111,.08); border: 1px solid rgba(212,177,111,.3); }
+    .studio-pick .hint { font-size: 13px; color: var(--muted); margin: 4px 0 0; line-height: 1.4; }
+    .studio-pick label { margin-top: 10px; }
+
+    /* ---------- Results ---------- */
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--field); padding: 5px; border-radius: 14px; margin-bottom: 14px; }
+    .tab { margin: 0; padding: 11px; font-size: 15px; background: transparent; color: var(--muted); border-radius: 10px; }
+    .tab.active { background: var(--gold); color: #102033; }
+
+    .empty { text-align: center; color: var(--muted); padding: 20px 10px; font-size: 15px; }
+
+    .person { background: var(--field); border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,.08); }
+    .person.studio-person { border-color: rgba(212,177,111,.55); }
+    .person-head { display: flex; align-items: center; gap: 10px; }
+    .person-name { font-size: 18px; font-weight: 800; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .person-count { text-align: right; line-height: 1; }
+    .person-count .n { font-size: 30px; font-weight: 900; }
+    .person-count .l { font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 1px; }
+
+    .tower { margin-top: 12px; }
+    .tower-label { font-size: 11px; font-weight: 850; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px; }
+    .tower-label.gallery { color: var(--blue); }
+    .tower-label.studio { color: var(--gold2); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font-size: 14px; font-weight: 700; padding: 5px 9px; border-radius: 9px; font-variant-numeric: tabular-nums; }
+    .chip.gallery { background: rgba(143,179,209,.14); border: 1px solid rgba(143,179,209,.4); color: #d5e6f3; }
+    .chip.studio { background: rgba(212,177,111,.16); border: 1px solid rgba(212,177,111,.55); color: var(--gold2); }
+
+    .summary {
+      white-space: pre-wrap; background: #091723; padding: 14px; border-radius: 14px;
+      font-size: 13px; line-height: 1.5; border: 1px solid rgba(212,177,111,.22); margin-top: 10px;
+      max-height: 320px; overflow: auto;
     }
 
-    .bar {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, var(--green), var(--gold));
-      transition: width .3s ease;
-    }
+    .hidden { display: none !important; }
 
-    summary { color: var(--gold2); margin-top: 8px; cursor: pointer; }
-
-    .footer {
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      padding: 20px 0;
-    }
+    .footer { text-align: center; font-size: 12px; color: var(--muted); padding: 16px 0 30px; }
 
     @media (max-width: 520px) {
-      body { padding: 14px; }
+      body { padding: 12px; }
+      h1 { font-size: 28px; }
+      .card { padding: 18px 16px; }
+      .step-hint { margin-left: 0; }
       .row { grid-template-columns: 1fr; }
-      h1 { font-size: 30px; }
-      .subtitle { font-size: 17px; }
-      .card { border-radius: 24px; padding: 20px; }
-      h2 { font-size: 14px; letter-spacing: 4px; }
-      .floor-grid { grid-template-columns: repeat(4, 1fr); }
+      .floor-grid { grid-template-columns: repeat(5, 1fr); }
     }
   </style>
 </head>
 
 <body>
-  <div class="container">
+<div class="container">
+
+  <header>
+    <div class="eyebrow">HOUSEKEEPING OPERATIONS</div>
     <h1>Room Assignment Pro</h1>
-    <div class="subtitle">Opera File + Photo OCR · Gallery Tower &amp; Studio Tower<br><span class="version" id="appVersion"></span></div>
+    <span class="version" id="appVersion"></span>
+  </header>
 
-    <div class="card">
-      <h2>Best Option</h2>
-      <p class="small">
-        Upload the file downloaded from Opera whenever possible. This is more accurate than photo OCR.
-        Accepted: Excel, CSV, TXT, PDF. The photo option is still available as backup.
-      </p>
+  <!-- STEP 1 -->
+  <div class="card">
+    <h2 class="step-title"><span class="step-num">1</span> Upload Opera report</h2>
+    <p class="step-hint">Excel, CSV, TXT or PDF. Rooms are read automatically.</p>
 
-      <label>Upload Opera File</label>
+    <label class="drop" for="operaFileInput">
+      <span class="icon">📄</span>
+      <span class="big" id="dropText">Tap to choose the Opera file</span>
+      <span class="sub">Housekeeping Detail Report</span>
       <input type="file" id="operaFileInput" accept=".xlsx,.xls,.csv,.txt,.pdf" />
-      <button class="green" onclick="readOperaFile()">Read Rooms from Opera File</button>
+    </label>
+    <div id="fileStatus" class="status"></div>
 
-      <div id="fileBox" class="hidden">
-        <p class="small" id="fileStatus">Reading file...</p>
+    <div id="reportBox" class="hidden">
+      <div class="stats">
+        <div class="stat"><div class="n" id="statTotal">0</div><div class="l">TOTAL</div></div>
+        <div class="stat gallery"><div class="n" id="statGallery">0</div><div class="l">GALLERY</div></div>
+        <div class="stat studio"><div class="n" id="statStudio">0</div><div class="l">STUDIO</div></div>
       </div>
+      <div id="validationBox"></div>
+
+      <details class="more">
+        <summary>Rooms by floor</summary>
+        <div id="floorCounts"></div>
+      </details>
     </div>
 
-    <div class="card">
-      <h2>Backup Option</h2>
-      <p class="small">Use this only if you do not have the Opera file. Best accuracy: one clear photo per page, straight angle, no plastic glare.</p>
-
-      <label>Upload or Take Photo</label>
-      <input type="file" id="imageInput" accept="image/*" capture="environment" />
-      <button class="secondary" onclick="runOCR()">Read Rooms from Photo</button>
-
+    <details class="more" id="photoDetails">
+      <summary>No Opera file? Read from a photo</summary>
+      <p class="step-hint" style="margin:8px 0 0">One clear photo per page, straight angle, no glare.</p>
+      <label class="drop" for="imageInput" style="margin-top:10px">
+        <span class="icon">📷</span>
+        <span class="big">Upload or take photo</span>
+        <input type="file" id="imageInput" accept="image/*" capture="environment" />
+      </label>
       <div id="ocrBox" class="hidden">
-        <p class="small" id="ocrStatus">Reading image...</p>
+        <div class="status" id="ocrStatus"></div>
         <div class="progress"><div class="bar" id="progressBar"></div></div>
       </div>
-    </div>
+    </details>
 
-    <div class="card">
-      <h2>Detected Rooms</h2>
-      <label>Detected / Manual Room Numbers</label>
-      <textarea id="roomText" placeholder="Rooms will appear here. You can also paste or type them manually:
+    <details class="more" id="manualDetails">
+      <summary>Edit room list manually <span class="count" id="manualCount"></span></summary>
+      <textarea id="roomText" style="margin-top:10px" placeholder="Paste or type rooms, one per line:
 0502
 0503
-0506
-0512
-0602
-0604"></textarea>
-
+0612"></textarea>
       <div class="row">
-        <button class="secondary" onclick="cleanRoomList()">Clean + Validate</button>
-        <button class="red" onclick="clearRooms()">Clear Rooms</button>
+        <button class="ghost" onclick="applyManualList()">Apply list</button>
+        <button class="danger" onclick="clearRooms()">Start over</button>
       </div>
+    </details>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="card">
+    <h2 class="step-title"><span class="step-num">2</span> Remove rooms <span class="optional">· optional</span></h2>
+    <p class="step-hint">Stayovers and ARC rooms are not assigned. Choose a type, then type the room numbers.</p>
+
+    <div class="mode">
+      <button class="stay active" id="modeStay" onclick="setMode('stay')">Stayover</button>
+      <button class="arc" id="modeArc" onclick="setMode('arc')">ARC · clean</button>
     </div>
 
-    <div class="card">
-      <h2>Remove Rooms</h2>
-      <p class="small">Rooms listed here stay in the report but are <strong>not assigned</strong>. Type or paste room numbers (515 or 0515), one per line or separated by commas.</p>
-
-      <label>Stayovers</label>
-      <textarea id="stayoverText" class="short" placeholder="0708&#10;1312"></textarea>
-      <label class="check"><input type="checkbox" id="stayoverSup" checked /> Also remove from Supervisors</label>
-
-      <label>ARC · Due Out, Already Clean</label>
-      <textarea id="arcText" class="short" placeholder="0515&#10;1001"></textarea>
-      <label class="check"><input type="checkbox" id="arcSup" checked /> Also remove from Supervisors</label>
-
-      <div id="removedBox" class="small"></div>
+    <label>Room numbers</label>
+    <div class="typed-row" style="margin-top:0">
+      <input id="typedRooms" inputmode="numeric" autocomplete="off" placeholder="e.g. 1014 515 708" />
+      <button onclick="addTyped()">Add</button>
     </div>
+    <p class="step-hint" style="margin:6px 0 0">Press <b>Add</b> or Enter. Type several at once with spaces or commas.</p>
 
-    <div class="card">
-      <h2>Validation</h2>
-      <div id="validationBox" class="small">No validation yet.</div>
-      <div id="floorCounts"></div>
-    </div>
+    <details class="more" id="pickDetails">
+      <summary>Pick from list <span class="count" id="pickCount"></span></summary>
+      <p class="step-hint" style="margin:8px 0 0">Tap to mark, tap again to undo. Typing above filters this list.</p>
+      <div id="pickGrid"></div>
+    </details>
 
-    <div class="card">
-      <h2>Team</h2>
-      <div class="row">
-        <div>
-          <label>Number of Housemen</label>
-          <input type="number" id="housemanCount" min="1" value="4" />
-        </div>
-        <div>
-          <label>Number of Supervisors</label>
-          <input type="number" id="supervisorCount" min="1" value="3" />
-        </div>
-      </div>
+    <div class="marked" id="markedBox"></div>
 
-      <label>Houseman Names</label>
-      <textarea id="housemanNames">Houseman 1
+    <label class="check"><input type="checkbox" id="stayoverSup" checked /> Remove Stayovers for supervisors too</label>
+    <label class="check"><input type="checkbox" id="arcSup" checked /> Remove ARC for supervisors too</label>
+    <div id="removedBox"></div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="card">
+    <h2 class="step-title"><span class="step-num">3</span> Team</h2>
+    <p class="step-hint">One name per line. The number of people is counted for you.</p>
+
+    <div class="row">
+      <div>
+        <label>Housemen <span class="team-count" id="hmCount"></span></label>
+        <textarea id="housemanNames">Houseman 1
 Houseman 2
-Houseman 3
-Houseman 4</textarea>
-
-      <label>Supervisor Names</label>
-      <textarea id="supervisorNames">Supervisor 1
+Houseman 3</textarea>
+      </div>
+      <div>
+        <label>Supervisors <span class="team-count" id="supCount"></span></label>
+        <textarea id="supervisorNames">Supervisor 1
 Supervisor 2
 Supervisor 3</textarea>
+      </div>
+    </div>
 
-      <h3>Studio Tower</h3>
-      <p class="small">The selected person takes all Studio Tower rooms. If that is below the average, they are topped up with the lowest-floor Gallery Tower rooms. Everyone else splits the rest of Gallery Tower. If the report has rooms from only one tower, they are split among everyone.</p>
+    <div class="studio-pick">
+      <strong style="color:var(--gold2)">Who covers Studio Tower?</strong>
+      <p class="hint">They take every Studio Tower room, then get topped up with the lowest Gallery Tower floors to match everyone else.</p>
       <div class="row">
         <div>
-          <label>Studio Tower Houseman</label>
+          <label>Houseman</label>
           <select id="studioHouseman"></select>
         </div>
         <div>
-          <label>Studio Tower Supervisor</label>
+          <label>Supervisor</label>
           <select id="studioSupervisor"></select>
         </div>
       </div>
-
-      <button onclick="calculateAssignments()">Calculate Assignment</button>
     </div>
-
-    <div class="card">
-      <h2>Results</h2>
-      <div id="totals"></div>
-      <div id="housemanResults"></div>
-      <div id="supervisorResults"></div>
-    </div>
-
-    <div class="card">
-      <h2>WhatsApp Summary</h2>
-      <div id="summary" class="summary">Your summary will appear here.</div>
-      <button class="green" onclick="copySummary()">Copy WhatsApp Summary</button>
-    </div>
-
-    <div class="footer">Opera file upload is recommended for highest accuracy. Photo OCR should be used as backup.<br><span id="footerVersion"></span></div>
   </div>
 
-<script>
-let pdfjsLibReady = null;
+  <!-- STEP 4 -->
+  <div class="card">
+    <h2 class="step-title"><span class="step-num">4</span> Assignments</h2>
+    <p class="step-hint">Updates automatically when you change anything above.</p>
 
+    <div class="tabs">
+      <button class="tab active" id="tabHm" onclick="showTab('hm')">Housemen</button>
+      <button class="tab" id="tabSup" onclick="showTab('sup')">Supervisors</button>
+    </div>
+
+    <div id="emptyResults" class="empty">Upload a report to see the assignments.</div>
+    <div id="housemanResults"></div>
+    <div id="supervisorResults" class="hidden"></div>
+
+    <div id="shareBox" class="hidden">
+      <button onclick="copySummary()">📋 Copy WhatsApp message</button>
+      <details class="more">
+        <summary>Preview message</summary>
+        <div id="summary" class="summary"></div>
+      </details>
+    </div>
+  </div>
+
+  <div class="footer" id="footerVersion"></div>
+</div>
+
+<script>
+const APP_VERSION = "v3.2";
+
+const TOWERS = {
+  gallery: { name: "Gallery Tower", floors: range(2, 22) },
+  studio:  { name: "Studio Tower",  floors: range(3, 10) }
+};
+
+let currentRooms = [];
+let activeTab = "hm";
+let pickMode = "stay";
+const stayoverSet = new Set();
+const arcSet = new Set();
+
+function range(a, b) { const out = []; for (let i = a; i <= b; i++) out.push(i); return out; }
+function $(id) { return document.getElementById(id); }
+
+/* ================= Room parsing & validation ================= */
+
+// Studio Tower = floors 3–10, rooms XX21–XX27. Everything else is Gallery Tower.
+function getTower(room) {
+  const floor = parseInt(room.slice(0, 2), 10);
+  const num = parseInt(room.slice(2), 10);
+  return (floor >= 3 && floor <= 10 && num >= 21 && num <= 27) ? "studio" : "gallery";
+}
+
+function extractRoomNumbers(text) {
+  const matches = text.match(/\b\d{3,4}\b/g) || [];
+  return matches
+    .map(n => String(n).padStart(4, "0"))
+    .filter(r => { const f = parseInt(r.slice(0, 2), 10); return f >= 2 && f <= 22; });
+}
+
+function uniquePreserveOrder(arr) {
+  const seen = new Set(), unique = [], duplicates = [];
+  arr.forEach(x => { if (seen.has(x)) duplicates.push(x); else { seen.add(x); unique.push(x); } });
+  return { unique, duplicates };
+}
+
+function validateRooms(roomsRaw) {
+  const { unique, duplicates } = uniquePreserveOrder(roomsRaw);
+  const issues = [];
+  const suspicious = [];
+  const byTower = {};
+  Object.keys(TOWERS).forEach(t => byTower[t] = { total: 0, floors: TOWERS[t].floors.map(f => [f, 0]) });
+
+  unique.forEach((room, idx) => {
+    const floor = parseInt(room.slice(0, 2), 10);
+    const number = parseInt(room.slice(2), 10);
+    const t = getTower(room);
+    const entry = byTower[t].floors.find(x => x[0] === floor);
+    if (entry) entry[1]++;
+    byTower[t].total++;
+    if (number === 0 || number > 30) suspicious.push(room);
+    if (idx > 0 && parseInt(room, 10) < parseInt(unique[idx - 1], 10)) {
+      issues.push({ bad: true, text: `Room order goes backwards: ${unique[idx - 1]} → ${room}` });
+    }
+  });
+
+  if (duplicates.length) issues.push({ bad: false, text: `Duplicate rooms removed: ${[...new Set(duplicates)].join(", ")}` });
+  if (suspicious.length) issues.push({ bad: true, text: `Unusual room numbers, please check: ${suspicious.join(", ")}` });
+
+  return { unique, duplicates, issues, byTower };
+}
+
+function renderReport(validation) {
+  const bt = validation.byTower;
+  $("reportBox").classList.remove("hidden");
+  $("statTotal").textContent = validation.unique.length;
+  $("statGallery").textContent = bt.gallery.total;
+  $("statStudio").textContent = bt.studio.total;
+  $("manualCount").textContent = `${validation.unique.length} rooms`;
+
+  $("validationBox").innerHTML = validation.issues.length
+    ? validation.issues.map(i => `<div class="note ${i.bad ? "bad" : "warn"}">⚠ ${i.text}</div>`).join("")
+    : `<div class="note good">✓ Room list looks good.</div>`;
+
+  let grid = "";
+  ["gallery", "studio"].forEach(t => {
+    grid += `<div class="floor-title ${t}">${TOWERS[t].name} · ${bt[t].total}</div><div class="floor-grid">`;
+    bt[t].floors.forEach(([floor, count]) => {
+      grid += `<div class="floor-box ${count === 0 ? "zero" : ""}">${floor}<span>${count}</span></div>`;
+    });
+    grid += `</div>`;
+  });
+  $("floorCounts").innerHTML = grid;
+}
+
+function setRooms(text) {
+  const validation = validateRooms(extractRoomNumbers(text));
+  currentRooms = validation.unique;
+  $("roomText").value = currentRooms.join("\n");
+  renderReport(validation);
+  update();
+  return validation;
+}
+
+function applyManualList() { setRooms($("roomText").value); }
+
+function clearRooms() {
+  currentRooms = [];
+  $("roomText").value = "";
+  stayoverSet.clear();
+  arcSet.clear();
+  $("operaFileInput").value = "";
+  $("imageInput").value = "";
+  $("dropText").textContent = "Tap to choose the Opera file";
+  $("fileStatus").textContent = "";
+  $("fileStatus").className = "status";
+  $("manualCount").textContent = "";
+  $("reportBox").classList.add("hidden");
+  $("ocrBox").classList.add("hidden");
+  update();
+}
+
+/* ================= File & photo reading ================= */
+
+let pdfjsLibReady = null;
 async function getPdfJs() {
   if (!pdfjsLibReady) {
     pdfjsLibReady = import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs").then(mod => {
@@ -466,279 +520,101 @@ async function getPdfJs() {
   return pdfjsLibReady;
 }
 
-function extractRoomNumbers(text) {
-  const matches = text.match(/\b\d{3,4}\b/g) || [];
-  const rooms = [];
-
-  matches.forEach(num => {
-    let room = String(num).padStart(4, "0");
-    let floor = parseInt(room.slice(0, 2), 10);
-
-    if (floor >= 2 && floor <= 22) {
-      rooms.push(room);
-    }
-  });
-
-  return rooms;
-}
-
-function uniquePreserveOrder(arr) {
-  const seen = new Set();
-  const unique = [];
-  const duplicates = [];
-
-  arr.forEach(x => {
-    if (seen.has(x)) duplicates.push(x);
-    else {
-      seen.add(x);
-      unique.push(x);
-    }
-  });
-
-  return { unique, duplicates };
-}
-
-const APP_VERSION = "v2.2";
-
-const TOWERS = {
-  gallery: { name: "Gallery Tower", floors: range(2, 22) },
-  studio:  { name: "Studio Tower",  floors: range(3, 10) }
-};
-
-function range(a, b) { const out = []; for (let i = a; i <= b; i++) out.push(i); return out; }
-
-// Studio Tower = floors 3–10, rooms XX21–XX27. Everything else is Gallery Tower.
-function getTower(room) {
-  const floor = parseInt(room.slice(0, 2), 10);
-  const num = parseInt(room.slice(2), 10);
-  return (floor >= 3 && floor <= 10 && num >= 21 && num <= 27) ? "studio" : "gallery";
-}
-
-function validateRooms(roomsRaw) {
-  const { unique, duplicates } = uniquePreserveOrder(roomsRaw);
-  const issues = [];
-  const suspicious = [];
-
-  // Ordered arrays of [floor, count] per tower (avoids JS object key reordering)
-  const byTower = {};
-  Object.keys(TOWERS).forEach(t => {
-    byTower[t] = { total: 0, floors: TOWERS[t].floors.map(f => [f, 0]) };
-  });
-
-  unique.forEach((room, idx) => {
-    const floor = parseInt(room.slice(0, 2), 10);
-    const number = parseInt(room.slice(2), 10);
-    const t = getTower(room);
-    const entry = byTower[t].floors.find(x => x[0] === floor);
-    if (entry) entry[1]++;
-    byTower[t].total++;
-
-    if (number === 0 || number > 30) suspicious.push(room);
-
-    if (idx > 0) {
-      const prev = parseInt(unique[idx - 1], 10);
-      const current = parseInt(room, 10);
-      if (current < prev) {
-        issues.push(`Room order goes backwards: ${unique[idx - 1]} → ${room}`);
-      }
-    }
-  });
-
-  if (duplicates.length) issues.push(`Duplicate rooms removed: ${[...new Set(duplicates)].join(", ")}`);
-  if (suspicious.length) issues.push(`Possible OCR/file issue or unusual room numbers: ${suspicious.join(", ")}`);
-
-  return { unique, duplicates, issues, suspicious, byTower };
-}
-
-function renderValidation(validation) {
-  const box = document.getElementById("validationBox");
-  const floorCounts = document.getElementById("floorCounts");
-  const bt = validation.byTower;
-
-  let html = "";
-  html += `<span class="pill balanced">Unique Rooms: ${validation.unique.length}</span>`;
-  html += `<span class="pill gallery-pill">Gallery Tower: ${bt.gallery.total}</span>`;
-  html += `<span class="pill studio-pill">Studio Tower: ${bt.studio.total}</span>`;
-
-  if (validation.issues.length === 0) {
-    html += `<div class="issue"><strong>✓ Looks good.</strong><br>No duplicates or suspicious room numbers found. Review first and last room before assigning.</div>`;
-  } else {
-    validation.issues.forEach(issue => {
-      const red = issue.includes("unusual") || issue.includes("backwards");
-      html += `<div class="issue ${red ? "redIssue" : ""}"><strong>⚠ Review:</strong><br>${issue}</div>`;
-    });
-  }
-
-  box.innerHTML = html;
-
-  let grid = "";
-  ["gallery", "studio"].forEach(t => {
-    grid += `<h3>${TOWERS[t].name} · ${bt[t].total} rooms</h3><div class="floor-grid">`;
-    bt[t].floors.forEach(([floor, count]) => {
-      grid += `<div class="floor-box ${t === "studio" ? "studio-box" : ""} ${count === 0 ? "zero" : ""}">${floor}<span>${count} room${count === 1 ? "" : "s"}</span></div>`;
-    });
-    grid += `</div>`;
-  });
-
-  floorCounts.innerHTML = grid;
-}
-
-function setRoomsFromText(text, sourceLabel) {
-  const rawRooms = extractRoomNumbers(text);
-  const validation = validateRooms(rawRooms);
-  document.getElementById("roomText").value = validation.unique.join("\n");
-  renderValidation(validation);
-  return validation;
-}
-
-function cleanRoomList() {
-  const text = document.getElementById("roomText").value;
-  const validation = setRoomsFromText(text, "manual");
-  return validation.unique;
-}
-
-function clearRooms() {
-  document.getElementById("roomText").value = "";
-  document.getElementById("stayoverText").value = "";
-  document.getElementById("arcText").value = "";
-  document.getElementById("removedBox").innerHTML = "";
-  document.getElementById("validationBox").textContent = "No validation yet.";
-  document.getElementById("floorCounts").innerHTML = "";
-  document.getElementById("summary").textContent = "Your summary will appear here.";
-  document.getElementById("totals").innerHTML = "";
-  document.getElementById("housemanResults").innerHTML = "";
-  document.getElementById("supervisorResults").innerHTML = "";
-}
-
 async function readOperaFile() {
-  const input = document.getElementById("operaFileInput");
-  const statusBox = document.getElementById("fileBox");
-  const status = document.getElementById("fileStatus");
-
-  if (!input.files || !input.files[0]) {
-    alert("Please upload the Opera file first.");
-    return;
-  }
+  const input = $("operaFileInput");
+  if (!input.files || !input.files[0]) return;
 
   const file = input.files[0];
   const name = file.name.toLowerCase();
-
-  statusBox.classList.remove("hidden");
-  status.textContent = "Reading Opera file...";
+  const status = $("fileStatus");
+  $("dropText").textContent = file.name;
+  status.className = "status";
+  status.textContent = "Reading file…";
 
   try {
     let text = "";
-
     if (name.endsWith(".csv") || name.endsWith(".txt")) {
       text = await file.text();
     } else if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
-      const arrayBuffer = await file.arrayBuffer();
-      const workbook = XLSX.read(arrayBuffer, { type: "array" });
-      workbook.SheetNames.forEach(sheetName => {
-        const sheet = workbook.Sheets[sheetName];
-        text += XLSX.utils.sheet_to_csv(sheet) + "\n";
-      });
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      workbook.SheetNames.forEach(s => text += XLSX.utils.sheet_to_csv(workbook.Sheets[s]) + "\n");
     } else if (name.endsWith(".pdf")) {
       const pdfjsLib = await getPdfJs();
-      const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-
-      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-        const page = await pdf.getPage(pageNum);
-        const content = await page.getTextContent();
-        text += content.items.map(item => item.str).join(" ") + "\n";
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const content = await (await pdf.getPage(p)).getTextContent();
+        text += content.items.map(i => i.str).join(" ") + "\n";
       }
     } else {
-      alert("Unsupported file type. Please use Excel, CSV, TXT, or PDF.");
+      status.className = "status err";
+      status.textContent = "Unsupported file. Use Excel, CSV, TXT or PDF.";
       return;
     }
 
-    const validation = setRoomsFromText(text, "Opera file");
-    status.textContent = `Done. ${validation.unique.length} unique room(s) detected from Opera file. Review validation before calculating.`;
+    const v = setRooms(text);
+    status.className = v.unique.length ? "status ok" : "status err";
+    status.textContent = v.unique.length
+      ? `✓ ${v.unique.length} rooms found`
+      : "No room numbers found in this file.";
   } catch (error) {
     console.error(error);
-    status.textContent = "Could not read the file. Try CSV or Excel if PDF does not work.";
-    alert("Could not read the file. Try exporting from Opera as CSV or Excel if possible.");
+    status.className = "status err";
+    status.textContent = "Could not read the file. Try exporting from Opera as CSV or Excel.";
   }
 }
 
 async function runOCR() {
-  const fileInput = document.getElementById("imageInput");
+  const input = $("imageInput");
+  if (!input.files || !input.files[0]) return;
 
-  if (!fileInput.files || !fileInput.files[0]) {
-    alert("Please upload or take a photo first.");
-    return;
-  }
-
-  const ocrBox = document.getElementById("ocrBox");
-  const status = document.getElementById("ocrStatus");
-  const progressBar = document.getElementById("progressBar");
-
-  ocrBox.classList.remove("hidden");
-  progressBar.style.width = "0%";
-  status.textContent = "Reading image...";
+  const status = $("ocrStatus");
+  const bar = $("progressBar");
+  $("ocrBox").classList.remove("hidden");
+  status.className = "status";
+  bar.style.width = "0%";
+  status.textContent = "Reading photo…";
 
   try {
-    const result = await Tesseract.recognize(fileInput.files[0], "eng", {
-      logger: m => {
-        if (m.status) status.textContent = m.status;
-        if (m.progress) progressBar.style.width = Math.round(m.progress * 100) + "%";
-      }
+    const result = await Tesseract.recognize(input.files[0], "eng", {
+      logger: m => { if (m.progress) bar.style.width = Math.round(m.progress * 100) + "%"; }
     });
-
-    const validation = setRoomsFromText(result.data.text, "photo");
-    status.textContent = `Done. ${validation.unique.length} unique room(s) detected from photo. Review validation before calculating.`;
-    progressBar.style.width = "100%";
-  } catch (error) {
-    status.textContent = "OCR failed. Please paste or type the room numbers manually.";
-    alert("OCR failed. You can still paste/type the room list manually.");
+    const v = setRooms(result.data.text);
+    bar.style.width = "100%";
+    status.className = "status ok";
+    status.textContent = `✓ ${v.unique.length} rooms found. Check the list under "Edit room list manually".`;
+  } catch (e) {
+    status.className = "status err";
+    status.textContent = "Could not read the photo. Type the rooms under \"Edit room list manually\".";
   }
 }
 
-function getNames(text, count, fallback) {
-  let names = text.split(/\n+/).map(x => x.trim()).filter(Boolean);
-  while (names.length < count) names.push(`${fallback} ${names.length + 1}`);
-  return names.slice(0, count);
+/* ================= Assignment logic ================= */
+
+function getNames(text, fallback) {
+  const names = text.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  return names.length ? names : [`${fallback} 1`];
 }
 
 function splitRooms(rooms, peopleCount) {
-  const total = rooms.length;
-  const base = Math.floor(total / peopleCount);
-  const extra = total % peopleCount;
+  const base = Math.floor(rooms.length / peopleCount);
+  const extra = rooms.length % peopleCount;
   const groups = [];
   let index = 0;
-
   for (let i = 0; i < peopleCount; i++) {
     const size = base + (i < extra ? 1 : 0);
     groups.push(rooms.slice(index, index + size));
     index += size;
   }
-
   return groups;
 }
 
-// Fill a Studio Tower <select> with the current names, keeping the selection if possible
-function refreshStudioSelect(selectId, namesId, countId, fallback) {
-  const select = document.getElementById(selectId);
-  const count = Math.max(1, parseInt(document.getElementById(countId).value, 10) || 1);
-  const names = getNames(document.getElementById(namesId).value, count, fallback);
-  const previous = select.value;
-  select.innerHTML = names.map((n, i) => `<option value="${i}">${n}</option>`).join("");
-  if (previous !== "" && parseInt(previous, 10) < names.length) select.value = previous;
-}
-
-function refreshStudioSelects() {
-  refreshStudioSelect("studioHouseman", "housemanNames", "housemanCount", "Houseman");
-  refreshStudioSelect("studioSupervisor", "supervisorNames", "supervisorCount", "Supervisor");
-}
-
-// Returns [{ gallery:[], studio:[] }, ...] and the index of the dedicated Studio person (-1 if none)
+// Returns { groups: [{gallery:[], studio:[]}], dedicated: index or -1 }
 function assignByTower(rooms, count, studioIdx) {
   const studio = rooms.filter(r => getTower(r) === "studio");
   const gallery = rooms.filter(r => getTower(r) === "gallery");
   const groups = Array.from({ length: count }, () => ({ gallery: [], studio: [] }));
 
-  // Only one person, or only one tower in the report: split among everyone
+  // Only one person, or only one tower: split among everyone
   if (count === 1 || !studio.length || !gallery.length) {
     splitRooms(gallery, count).forEach((g, i) => groups[i].gallery = g);
     splitRooms(studio, count).forEach((g, i) => groups[i].studio = g);
@@ -753,206 +629,220 @@ function assignByTower(rooms, count, studioIdx) {
   const sortedGallery = [...gallery].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
   const topUp = Math.max(0, Math.min(average - studio.length, sortedGallery.length));
   groups[idx].gallery = sortedGallery.slice(0, topUp);
-  const remaining = sortedGallery.slice(topUp);
 
   const others = [...Array(count).keys()].filter(i => i !== idx);
-  splitRooms(remaining, others.length).forEach((g, k) => groups[others[k]].gallery = g);
+  splitRooms(sortedGallery.slice(topUp), others.length).forEach((g, k) => groups[others[k]].gallery = g);
   return { groups, dedicated: idx };
 }
 
-function statusClass(count, idealLow, idealHigh) {
-  if (count >= idealLow && count <= idealHigh) return ["balanced", "Balanced", ""];
-  if (Math.abs(count - idealLow) <= 1 || Math.abs(count - idealHigh) <= 1) return ["review", "Fair", "review-border"];
-  return ["over", "Review", "over-border"];
+function setMode(m) {
+  pickMode = m;
+  $("modeStay").classList.toggle("active", m === "stay");
+  $("modeArc").classList.toggle("active", m === "arc");
 }
 
-function towerLine(tower, list) {
+// Tap a room: mark it with the current type; tap again to unmark
+function toggleRoom(room) {
+  const target = pickMode === "stay" ? stayoverSet : arcSet;
+  const other = pickMode === "stay" ? arcSet : stayoverSet;
+  if (target.has(room)) target.delete(room);
+  else { other.delete(room); target.add(room); }
+  update();
+}
+
+function unmark(room) { stayoverSet.delete(room); arcSet.delete(room); update(); }
+
+function clearMarks(which) { (which === "stay" ? stayoverSet : arcSet).clear(); update(); }
+
+function addTyped() {
+  const input = $("typedRooms");
+  const rooms = extractRoomNumbers(input.value);
+  const target = pickMode === "stay" ? stayoverSet : arcSet;
+  const other = pickMode === "stay" ? arcSet : stayoverSet;
+  rooms.forEach(r => { other.delete(r); target.add(r); });
+  input.value = "";
+  update();
+}
+
+function sortRooms(arr) { return [...arr].sort((a, b) => parseInt(a, 10) - parseInt(b, 10)); }
+
+function renderPicker(rooms) {
+  if (!rooms.length) {
+    $("pickCount").textContent = "";
+    $("pickGrid").innerHTML = `<div class="empty" style="padding:12px 4px">Upload a report first.</div>`;
+  } else {
+    const floors = {};
+    // Filter by what is being typed (last number in the box), e.g. "10" or "101" or "1014"
+    const typed = ($("typedRooms").value.match(/\d+$/) || [""])[0];
+    const shown = typed ? rooms.filter(r => r.startsWith(typed) || r.replace(/^0/, "").startsWith(typed)) : rooms;
+    shown.forEach(r => { const f = parseInt(r.slice(0, 2), 10); (floors[f] = floors[f] || []).push(r); });
+    if (!shown.length) floors.none = [];
+    $("pickCount").textContent = typed ? `${shown.length} of ${rooms.length}` : `${rooms.length} rooms`;
+    if (!shown.length) { $("pickGrid").innerHTML = `<div class="empty" style="padding:12px 4px">No rooms match "${typed}".</div>`; }
+    else $("pickGrid").innerHTML = Object.keys(floors).map(Number).sort((a, b) => a - b).map(f => `
+      <div class="pick-floor">
+        <div class="fl">${f}</div>
+        <div class="chips">${floors[f].map(r => {
+          const st = stayoverSet.has(r) ? "stay" : arcSet.has(r) ? "arc" : "";
+          const badge = st === "stay" ? "SO" : st === "arc" ? "ARC" : "";
+          return `<span class="pick ${getTower(r) === "studio" ? "studio" : ""} ${st}" onclick="toggleRoom('${r}')">${r}${badge ? `<span class="badge">${badge}</span>` : ""}</span>`;
+        }).join("")}</div>
+      </div>`).join("");
+  }
+
+  const line = (set, key, title) => set.size ? `
+    <div class="marked-line">
+      <span class="title ${key}">${title} (${set.size}):</span>
+      ${sortRooms(set).map(r => `<span class="x" onclick="unmark('${r}')">${r}</span>`).join("")}
+      <button class="linkbtn" onclick="clearMarks('${key}')">clear</button>
+    </div>` : "";
+  $("markedBox").innerHTML = line(stayoverSet, "stay", "Stayovers") + line(arcSet, "arc", "ARC");
+}
+
+function getRemovedRooms(rooms) {
+  const inReport = new Set(rooms);
+  const stayAll = sortRooms(stayoverSet);
+  const arcAll = sortRooms(arcSet);
+  const stay = stayAll.filter(r => inReport.has(r));
+  const arc = arcAll.filter(r => inReport.has(r) && !stay.includes(r));
+  const notFound = [...new Set([...stayAll, ...arcAll].filter(r => !inReport.has(r)))];
+  return {
+    stay, arc, notFound,
+    forHousemen: new Set([...stay, ...arc]),
+    forSupervisors: new Set([
+      ...($("stayoverSup").checked ? stay : []),
+      ...($("arcSup").checked ? arc : [])
+    ])
+  };
+}
+
+/* ================= Rendering ================= */
+
+function refreshStudioSelect(selectId, names) {
+  const select = $(selectId);
+  const previous = select.value;
+  select.innerHTML = names.map((n, i) => `<option value="${i}">${n}</option>`).join("");
+  if (previous !== "" && parseInt(previous, 10) < names.length) select.value = previous;
+}
+
+function chipsHtml(tower, list) {
   if (!list.length) return "";
   return `
-    <div class="tower-line">
-      <span class="tag ${tower}">${TOWERS[tower].name}</span>
-      <strong>${list.length}</strong> room(s): ${list[0]} to ${list[list.length - 1]}
-      <details>
-        <summary>Show ${TOWERS[tower].name} rooms</summary>
-        <p class="small">${list.join(", ")}</p>
-      </details>
+    <div class="tower">
+      <div class="tower-label ${tower}">${TOWERS[tower].name} · ${list.length}</div>
+      <div class="chips">${list.map(r => `<span class="chip ${tower}">${r}</span>`).join("")}</div>
     </div>`;
 }
 
-function buildResult(title, names, assignment, containerId) {
-  const { groups, dedicated } = assignment;
-  const container = document.getElementById(containerId);
-  container.innerHTML = `<h3>${title}</h3>`;
-
-  // Balance is checked among the people sharing the same work (not the dedicated Studio person)
-  const compared = groups.filter((_, i) => i !== dedicated).map(g => g.gallery.length + g.studio.length);
-  const total = compared.reduce((s, n) => s + n, 0);
-  const idealLow = compared.length ? Math.floor(total / compared.length) : 0;
-  const idealHigh = compared.length ? Math.ceil(total / compared.length) : 0;
-
-  groups.forEach((g, i) => {
+function renderPeople(containerId, names, assignment) {
+  $(containerId).innerHTML = assignment.groups.map((g, i) => {
     const count = g.gallery.length + g.studio.length;
-    let pillHtml, borderClass;
-
-    if (i === dedicated) {
-      pillHtml = `<span class="pill studio-pill">Studio Tower</span>`;
-      borderClass = "studio-border";
-    } else {
-      const [pillClass, label, bc] = statusClass(count, idealLow, idealHigh);
-      pillHtml = `<span class="pill ${pillClass}">${label}</span>`;
-      borderClass = bc;
-    }
-
-    const div = document.createElement("div");
-    div.className = `result-block ${borderClass}`;
-    div.innerHTML = `
-      <strong>${names[i]}</strong> · ${count} room(s)
-      <br>${pillHtml}
-      ${towerLine("gallery", g.gallery)}
-      ${towerLine("studio", g.studio)}
-      ${count === 0 ? `<p class="small">No rooms</p>` : ""}
-    `;
-    container.appendChild(div);
-  });
+    const isStudio = i === assignment.dedicated;
+    return `
+      <div class="person ${isStudio ? "studio-person" : ""}">
+        <div class="person-head">
+          <div class="person-name">${names[i]}</div>
+          <div class="person-count"><div class="n">${count}</div><div class="l">ROOMS</div></div>
+        </div>
+        ${chipsHtml("gallery", g.gallery)}
+        ${chipsHtml("studio", g.studio)}
+        ${count === 0 ? `<div class="tower" style="color:var(--muted)">No rooms</div>` : ""}
+      </div>`;
+  }).join("");
 }
 
 function summaryForPeople(title, names, assignment) {
   let text = `\n*${title}*\n`;
   assignment.groups.forEach((g, i) => {
     const count = g.gallery.length + g.studio.length;
-    text += `\n• ${names[i]} — ${count} room(s)\n`;
-    if (g.gallery.length) text += `  Gallery Tower (${g.gallery.length}): ${g.gallery.join(", ")}\n`;
-    if (g.studio.length) text += `  Studio Tower (${g.studio.length}): ${g.studio.join(", ")}\n`;
+    text += `\n• ${names[i]} — ${count} rooms\n`;
+    if (g.gallery.length) text += `  Gallery (${g.gallery.length}): ${g.gallery.join(", ")}\n`;
+    if (g.studio.length) text += `  Studio (${g.studio.length}): ${g.studio.join(", ")}\n`;
     if (!count) text += `  No rooms\n`;
   });
   return text;
 }
 
-function buildSummary(rooms, validation, removal, housemanRooms, supervisorRooms, housemanNames, housemanAssign, supervisorNames, supervisorAssign) {
-  const bt = validation.byTower;
-  let text = "";
-
-  text += `*Housekeeping Room Assignment*\n`;
-  text += `Total Rooms in Report: ${rooms.length} (Gallery Tower ${bt.gallery.total} · Studio Tower ${bt.studio.total})\n`;
-  if (removal.stay.length) text += `Stayovers removed (${removal.stay.length}): ${removal.stay.join(", ")}\n`;
-  if (removal.arc.length) text += `ARC removed (${removal.arc.length}): ${removal.arc.join(", ")}\n`;
-  if (removal.stay.length || removal.arc.length) {
-    text += `Rooms to assign: Housemen ${housemanRooms.length} · Supervisors ${supervisorRooms.length}\n`;
-  }
-
-  if (validation.issues.length) {
-    text += `Validation: Review needed\n`;
-    validation.issues.forEach(issue => text += `- ${issue}\n`);
-  } else {
-    text += `Validation: Looks good\n`;
-  }
-
-  ["gallery", "studio"].forEach(t => {
-    const floors = bt[t].floors.filter(([, c]) => c > 0);
-    if (floors.length) {
-      text += `\n${TOWERS[t].name} by Floor:\n`;
-      floors.forEach(([f, c]) => text += `Floor ${f}: ${c}\n`);
-    }
-  });
-
-  text += summaryForPeople("Housemen", housemanNames, housemanAssign);
-  text += summaryForPeople("Supervisors", supervisorNames, supervisorAssign);
-
+function buildSummary(rooms, removal, hmRooms, supRooms, hmNames, hmAssign, supNames, supAssign) {
+  const studio = rooms.filter(r => getTower(r) === "studio").length;
+  let text = `*Housekeeping Room Assignment*\n`;
+  text += `Rooms in report: ${rooms.length} (Gallery ${rooms.length - studio} · Studio ${studio})\n`;
+  if (removal.stay.length) text += `Stayovers (${removal.stay.length}): ${removal.stay.join(", ")}\n`;
+  if (removal.arc.length) text += `ARC (${removal.arc.length}): ${removal.arc.join(", ")}\n`;
+  if (removal.stay.length || removal.arc.length) text += `To assign: Housemen ${hmRooms.length} · Supervisors ${supRooms.length}\n`;
+  text += summaryForPeople("Housemen", hmNames, hmAssign);
+  text += summaryForPeople("Supervisors", supNames, supAssign);
   return text;
 }
 
-// Stayover / ARC rooms to skip. Returns sets per role plus warnings.
-function getRemovedRooms(rooms) {
-  const inReport = new Set(rooms);
-  const stayAll = uniquePreserveOrder(extractRoomNumbers(document.getElementById("stayoverText").value)).unique;
-  const arcAll = uniquePreserveOrder(extractRoomNumbers(document.getElementById("arcText").value)).unique;
+function update() {
+  const hmNames = getNames($("housemanNames").value, "Houseman");
+  const supNames = getNames($("supervisorNames").value, "Supervisor");
+  $("hmCount").textContent = `· ${hmNames.length}`;
+  $("supCount").textContent = `· ${supNames.length}`;
+  refreshStudioSelect("studioHouseman", hmNames);
+  refreshStudioSelect("studioSupervisor", supNames);
 
-  const stay = stayAll.filter(r => inReport.has(r));
-  const arc = arcAll.filter(r => inReport.has(r) && !stay.includes(r));
-  const notFound = [...stayAll, ...arcAll].filter(r => !inReport.has(r));
+  const rooms = currentRooms;
+  const removal = getRemovedRooms(rooms);
 
-  const forHousemen = new Set([...stay, ...arc]);
-  const forSupervisors = new Set([
-    ...(document.getElementById("stayoverSup").checked ? stay : []),
-    ...(document.getElementById("arcSup").checked ? arc : [])
-  ]);
-
-  return { stay, arc, notFound: [...new Set(notFound)], forHousemen, forSupervisors };
-}
-
-function renderRemoved(removal) {
-  const box = document.getElementById("removedBox");
-  let html = "";
-  if (removal.stay.length) html += `<div class="issue"><strong>Stayovers removed (${removal.stay.length}):</strong><br>${removal.stay.join(", ")}</div>`;
-  if (removal.arc.length) html += `<div class="issue"><strong>ARC removed (${removal.arc.length}):</strong><br>${removal.arc.join(", ")}</div>`;
-  if (removal.notFound.length) html += `<div class="issue redIssue"><strong>⚠ Not in the report (ignored):</strong><br>${removal.notFound.join(", ")}</div>`;
-  box.innerHTML = html;
-}
-
-function calculateAssignments() {
-  const rooms = cleanRoomList();
-
-  const housemanCount = parseInt(document.getElementById("housemanCount").value, 10);
-  const supervisorCount = parseInt(document.getElementById("supervisorCount").value, 10);
+  renderPicker(rooms);
+  let removedHtml = "";
+  if (removal.notFound.length && rooms.length) {
+    removedHtml += `<div class="note bad">⚠ Not in the report, ignored: ${removal.notFound.join(", ")}</div>`;
+  }
+  $("removedBox").innerHTML = removedHtml;
 
   if (!rooms.length) {
-    alert("No rooms found. Please upload an Opera file, upload a photo, or enter room numbers.");
+    $("emptyResults").classList.remove("hidden");
+    $("housemanResults").innerHTML = "";
+    $("supervisorResults").innerHTML = "";
+    $("shareBox").classList.add("hidden");
+    $("summary").textContent = "";
     return;
   }
 
-  if (!housemanCount || housemanCount < 1 || !supervisorCount || supervisorCount < 1) {
-    alert("Please enter valid numbers for Housemen and Supervisors.");
-    return;
-  }
+  const hmRooms = rooms.filter(r => !removal.forHousemen.has(r));
+  const supRooms = rooms.filter(r => !removal.forSupervisors.has(r));
+  const hmAssign = assignByTower(hmRooms, hmNames.length, parseInt($("studioHouseman").value, 10));
+  const supAssign = assignByTower(supRooms, supNames.length, parseInt($("studioSupervisor").value, 10));
 
-  refreshStudioSelects();
-  const validation = validateRooms(rooms);
-  renderValidation(validation);
+  $("emptyResults").classList.add("hidden");
+  renderPeople("housemanResults", hmNames, hmAssign);
+  renderPeople("supervisorResults", supNames, supAssign);
+  $("shareBox").classList.remove("hidden");
+  $("summary").textContent = buildSummary(rooms, removal, hmRooms, supRooms, hmNames, hmAssign, supNames, supAssign);
+  showTab(activeTab);
+}
 
-  const removal = getRemovedRooms(rooms);
-  renderRemoved(removal);
-  const housemanRooms = rooms.filter(r => !removal.forHousemen.has(r));
-  const supervisorRooms = rooms.filter(r => !removal.forSupervisors.has(r));
-
-  const housemanNames = getNames(document.getElementById("housemanNames").value, housemanCount, "Houseman");
-  const supervisorNames = getNames(document.getElementById("supervisorNames").value, supervisorCount, "Supervisor");
-
-  const housemanAssign = assignByTower(housemanRooms, housemanCount, parseInt(document.getElementById("studioHouseman").value, 10));
-  const supervisorAssign = assignByTower(supervisorRooms, supervisorCount, parseInt(document.getElementById("studioSupervisor").value, 10));
-
-  document.getElementById("totals").innerHTML = `
-    <span class="pill balanced">Total Rooms: ${rooms.length}</span>
-    <span class="pill gallery-pill">Gallery Tower: ${validation.byTower.gallery.total}</span>
-    <span class="pill studio-pill">Studio Tower: ${validation.byTower.studio.total}</span>
-    ${removal.stay.length ? `<span class="pill removed">Stayovers removed: ${removal.stay.length}</span>` : ""}
-    ${removal.arc.length ? `<span class="pill removed">ARC removed: ${removal.arc.length}</span>` : ""}
-    <span class="pill review">Housemen: ${housemanCount} · ${housemanRooms.length} rooms</span>
-    <span class="pill review">Supervisors: ${supervisorCount} · ${supervisorRooms.length} rooms</span>
-  `;
-
-  buildResult("Housemen Assignment", housemanNames, housemanAssign, "housemanResults");
-  buildResult("Supervisors Assignment", supervisorNames, supervisorAssign, "supervisorResults");
-
-  const summary = buildSummary(rooms, validation, removal, housemanRooms, supervisorRooms, housemanNames, housemanAssign, supervisorNames, supervisorAssign);
-  document.getElementById("summary").textContent = summary;
+function showTab(which) {
+  activeTab = which;
+  $("tabHm").classList.toggle("active", which === "hm");
+  $("tabSup").classList.toggle("active", which === "sup");
+  $("housemanResults").classList.toggle("hidden", which !== "hm");
+  $("supervisorResults").classList.toggle("hidden", which !== "sup");
 }
 
 async function copySummary() {
-  const text = document.getElementById("summary").textContent;
-
   try {
-    await navigator.clipboard.writeText(text);
-    alert("WhatsApp summary copied.");
+    await navigator.clipboard.writeText($("summary").textContent);
+    alert("WhatsApp message copied.");
   } catch (e) {
-    alert("Copy failed. Please select and copy the summary manually.");
+    alert("Copy failed. Open \"Preview message\" and copy it manually.");
   }
 }
 
-document.getElementById("appVersion").textContent = APP_VERSION;
-document.getElementById("footerVersion").textContent = "Room Assignment Pro " + APP_VERSION;
-["housemanNames", "supervisorNames", "housemanCount", "supervisorCount"].forEach(id =>
-  document.getElementById(id).addEventListener("input", refreshStudioSelects));
-refreshStudioSelects();
+/* ================= Wire up ================= */
+
+$("appVersion").textContent = APP_VERSION;
+$("footerVersion").textContent = "Room Assignment Pro " + APP_VERSION;
+$("operaFileInput").addEventListener("change", readOperaFile);
+$("imageInput").addEventListener("change", runOCR);
+$("typedRooms").addEventListener("input", () => renderPicker(currentRooms));
+$("typedRooms").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } });
+["housemanNames", "supervisorNames"].forEach(id => $(id).addEventListener("input", update));
+["studioHouseman", "studioSupervisor", "stayoverSup", "arcSup"].forEach(id => $(id).addEventListener("change", update));
+update();
 </script>
 </body>
 </html>
