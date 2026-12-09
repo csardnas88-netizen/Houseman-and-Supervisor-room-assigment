@@ -212,6 +212,15 @@
     .person-count .n { font-size: 30px; font-weight: 900; }
     .person-count .l { font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 1px; }
 
+    .mini { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+    .mini button { width: 34px; height: 30px; margin: 0; padding: 0; font-size: 18px; line-height: 1; border-radius: 8px;
+      background: transparent; color: var(--gold2); border: 1px solid rgba(212,177,111,.45); }
+    .mini button:disabled { opacity: .3; cursor: default; }
+    .person-count .n.limited { color: var(--gold2); }
+    .reset { font-size: 12px; color: var(--muted); text-decoration: underline; cursor: pointer; margin-top: 4px; }
+    .limit-btn { width: auto; margin: 6px 0 0; padding: 4px 10px; font-size: 12px; font-weight: 800; border-radius: 8px;
+      background: transparent; color: var(--muted); border: 1px solid rgba(255,255,255,.18); }
+    .limit-btn.on { color: #102033; background: var(--gold2); border-color: var(--gold2); }
     .tower { margin-top: 12px; }
     .tower-label { font-size: 11px; font-weight: 850; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px; }
     .tower-label.gallery { color: var(--blue); }
@@ -404,7 +413,7 @@ Supervisor 3</textarea>
 </div>
 
 <script>
-const APP_VERSION = "v3.3";
+const APP_VERSION = "v3.5";
 
 const TOWERS = {
   gallery: { name: "Gallery Tower", floors: range(2, 22) },
@@ -414,6 +423,7 @@ const TOWERS = {
 let currentRooms = [];
 let activeTab = "hm";
 let pickMode = "stay";
+const limits = { hm: {}, sup: {} };
 const stayoverSet = new Set();
 const arcSet = new Set();
 
@@ -507,6 +517,8 @@ function clearRooms() {
   $("roomText").value = "";
   stayoverSet.clear();
   arcSet.clear();
+  limits.hm = {};
+  limits.sup = {};
   $("operaFileInput").value = "";
   $("imageInput").value = "";
   $("dropText").textContent = "Tap to choose the Opera file";
@@ -619,31 +631,70 @@ function splitRooms(rooms, peopleCount) {
   return groups;
 }
 
-// Returns { groups: [{gallery:[], studio:[]}], dedicated: index or -1 }
-function assignByTower(rooms, count, studioIdx) {
+// Equal split that respects per-person maximums (Infinity = no limit).
+// Returns sizes per person and any rooms left over when everyone is at their limit.
+function cappedSizes(total, caps) {
+  const sizes = new Array(caps.length).fill(0);
+  let remaining = total;
+  let open = caps.map((_, i) => i);
+  while (open.length && remaining > 0) {
+    const share = remaining / open.length;
+    const capped = open.filter(i => caps[i] < share);
+    if (!capped.length) {
+      const base = Math.floor(remaining / open.length);
+      const extra = remaining % open.length;
+      open.forEach((i, k) => sizes[i] = base + (k < extra ? 1 : 0));
+      remaining = 0;
+      break;
+    }
+    capped.forEach(i => { sizes[i] = caps[i]; remaining -= caps[i]; });
+    open = open.filter(i => !capped.includes(i));
+  }
+  return { sizes, leftover: Math.max(0, remaining) };
+}
+
+function sliceBySizes(rooms, sizes) {
+  let index = 0;
+  return sizes.map(n => { const part = rooms.slice(index, index + n); index += n; return part; });
+}
+
+// Returns { groups: [{gallery:[], studio:[]}], dedicated: index or -1, unassigned: [], notes: [] }
+function assignByTower(rooms, count, studioIdx, limits = {}) {
+  const caps = Array.from({ length: count }, (_, i) => limits[i] >= 0 ? limits[i] : Infinity);
   const studio = rooms.filter(r => getTower(r) === "studio");
   const gallery = rooms.filter(r => getTower(r) === "gallery");
   const groups = Array.from({ length: count }, () => ({ gallery: [], studio: [] }));
+  const notes = [];
 
   // Only one person, or only one tower: split among everyone
   if (count === 1 || !studio.length || !gallery.length) {
-    splitRooms(gallery, count).forEach((g, i) => groups[i].gallery = g);
-    splitRooms(studio, count).forEach((g, i) => groups[i].studio = g);
-    return { groups, dedicated: -1 };
+    const ordered = [...gallery, ...studio];
+    const { sizes, leftover } = cappedSizes(ordered.length, caps);
+    sliceBySizes(ordered, sizes).forEach((part, i) => {
+      groups[i].gallery = part.filter(r => getTower(r) === "gallery");
+      groups[i].studio = part.filter(r => getTower(r) === "studio");
+    });
+    return { groups, dedicated: -1, unassigned: leftover ? ordered.slice(ordered.length - leftover) : [], notes };
   }
 
   const idx = (studioIdx >= 0 && studioIdx < count) ? studioIdx : 0;
   groups[idx].studio = studio;
+  if (caps[idx] < studio.length) {
+    notes.push(`Limit of ${caps[idx]} is below the ${studio.length} Studio Tower rooms, so all Studio rooms stay with this person.`);
+  }
 
-  // Top up the Studio person to the average with the lowest-floor Gallery rooms
+  // Top up the Studio person to the average (or their limit) with the lowest-floor Gallery rooms
   const average = Math.floor(rooms.length / count);
+  const target = Math.min(average, caps[idx]);
   const sortedGallery = [...gallery].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-  const topUp = Math.max(0, Math.min(average - studio.length, sortedGallery.length));
+  const topUp = Math.max(0, Math.min(target - studio.length, sortedGallery.length));
   groups[idx].gallery = sortedGallery.slice(0, topUp);
 
+  const remaining = sortedGallery.slice(topUp);
   const others = [...Array(count).keys()].filter(i => i !== idx);
-  splitRooms(sortedGallery.slice(topUp), others.length).forEach((g, k) => groups[others[k]].gallery = g);
-  return { groups, dedicated: idx };
+  const { sizes, leftover } = cappedSizes(remaining.length, others.map(i => caps[i]));
+  sliceBySizes(remaining, sizes).forEach((g, k) => groups[others[k]].gallery = g);
+  return { groups, dedicated: idx, unassigned: leftover ? remaining.slice(remaining.length - leftover) : [], notes };
 }
 
 function setMode(m) {
@@ -745,21 +796,42 @@ function chipsHtml(tower, list) {
     </div>`;
 }
 
-function renderPeople(containerId, names, assignment) {
-  $(containerId).innerHTML = assignment.groups.map((g, i) => {
+// − takes the last Gallery room(s) off the end of this person's section; + gives one back
+function stepLimit(role, i, delta, count) {
+  const cur = limits[role][i] >= 0 ? limits[role][i] : count;
+  limits[role][i] = Math.max(0, cur + delta);
+  update();
+}
+
+function resetLimit(role, i) { delete limits[role][i]; update(); }
+
+function renderPeople(containerId, names, assignment, role) {
+  let html = assignment.groups.map((g, i) => {
     const count = g.gallery.length + g.studio.length;
     const isStudio = i === assignment.dedicated;
+    const lim = limits[role][i];
     return `
       <div class="person ${isStudio ? "studio-person" : ""}">
         <div class="person-head">
           <div class="person-name">${names[i]}</div>
-          <div class="person-count"><div class="n">${count}</div><div class="l">ROOMS</div></div>
+          <div class="person-count"><div class="n ${lim >= 0 ? "limited" : ""}">${count}</div><div class="l">ROOMS</div>
+            <div class="mini">
+              <button onclick="stepLimit('${role}', ${i}, -1, ${count})" aria-label="One room less">−</button>
+              <button onclick="stepLimit('${role}', ${i}, 1, ${count})" aria-label="One room more" ${lim >= 0 ? "" : "disabled"}>+</button>
+            </div>
+            ${lim >= 0 ? `<div class="reset" onclick="resetLimit('${role}', ${i})">reset</div>` : ""}
+          </div>
         </div>
         ${chipsHtml("gallery", g.gallery)}
         ${chipsHtml("studio", g.studio)}
         ${count === 0 ? `<div class="tower" style="color:var(--muted)">No rooms</div>` : ""}
       </div>`;
   }).join("");
+  assignment.notes.forEach(n => html = `<div class="note warn" style="margin:0 0 10px">⚠ ${n}</div>` + html);
+  if (assignment.unassigned.length) {
+    html = `<div class="note bad" style="margin:0 0 10px">⚠ Limits are too low: ${assignment.unassigned.length} room(s) not assigned: ${assignment.unassigned.join(", ")}</div>` + html;
+  }
+  $(containerId).innerHTML = html;
 }
 
 function summaryForPeople(title, names, assignment) {
@@ -781,6 +853,8 @@ function buildSummary(rooms, removal, hmRooms, supRooms, hmNames, hmAssign, supN
   if (removal.stay.length) text += `Stayovers (${removal.stay.length}): ${removal.stay.join(", ")}\n`;
   if (removal.arc.length) text += `ARC (${removal.arc.length}): ${removal.arc.join(", ")}\n`;
   if (removal.stay.length || removal.arc.length) text += `To assign: Housemen ${hmRooms.length} · Supervisors ${supRooms.length}\n`;
+  if (hmAssign.unassigned.length) text += `⚠ Housemen unassigned (${hmAssign.unassigned.length}): ${hmAssign.unassigned.join(", ")}\n`;
+  if (supAssign.unassigned.length) text += `⚠ Supervisors unassigned (${supAssign.unassigned.length}): ${supAssign.unassigned.join(", ")}\n`;
   text += summaryForPeople("Housemen", hmNames, hmAssign);
   text += summaryForPeople("Supervisors", supNames, supAssign);
   return text;
@@ -816,12 +890,19 @@ function update() {
 
   const hmRooms = rooms.filter(r => !removal.forHousemen.has(r));
   const supRooms = rooms.filter(r => !removal.forSupervisors.has(r));
-  const hmAssign = assignByTower(hmRooms, hmNames.length, parseInt($("studioHouseman").value, 10));
-  const supAssign = assignByTower(supRooms, supNames.length, parseInt($("studioSupervisor").value, 10));
+  // Drop limits for people who no longer exist
+  [["hm", hmNames.length], ["sup", supNames.length]].forEach(([role, n]) =>
+    Object.keys(limits[role]).forEach(k => { if (+k >= n) delete limits[role][k]; }));
+  const hmAssign = assignByTower(hmRooms, hmNames.length, parseInt($("studioHouseman").value, 10), limits.hm);
+  const supAssign = assignByTower(supRooms, supNames.length, parseInt($("studioSupervisor").value, 10), limits.sup);
 
   $("emptyResults").classList.add("hidden");
-  renderPeople("housemanResults", hmNames, hmAssign);
-  renderPeople("supervisorResults", supNames, supAssign);
+  [["hm", hmAssign], ["sup", supAssign]].forEach(([role, a]) => Object.keys(limits[role]).forEach(k => {
+    const g = a.groups[k];
+    if (g && g.gallery.length + g.studio.length < limits[role][k]) delete limits[role][k];
+  }));
+  renderPeople("housemanResults", hmNames, hmAssign, "hm");
+  renderPeople("supervisorResults", supNames, supAssign, "sup");
   $("shareBox").classList.remove("hidden");
   $("summary").textContent = buildSummary(rooms, removal, hmRooms, supRooms, hmNames, hmAssign, supNames, supAssign);
   showTab(activeTab);
